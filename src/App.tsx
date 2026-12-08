@@ -623,40 +623,33 @@ export function App() {
                 dueCount={remainingDueCount}
               />
 
-              {/* Compact Top Header HUD (Library & Settings live cleanly up top—no bottom bar!) */}
+              {/* Compact Top Header HUD (Clean top-left; controls in top-right) */}
               <header
                 style={{
                   position: 'relative',
                   zIndex: 10,
                   display: 'flex',
                   alignItems: 'flex-start',
-                  justifyContent: 'space-between',
+                  justifyContent: previewStage !== null ? 'space-between' : 'flex-end',
                   gap: '8px',
                 }}
               >
-                <div
-                  className="glass-pill"
-                  style={{
-                    padding: '8px 13px',
-                    borderRadius: '15px',
-                  }}
-                >
-                  <div
+                {previewStage !== null && (
+                  <button
+                    className="glass-pill"
+                    onClick={() => setPreviewStage(null)}
                     style={{
-                      fontFamily: 'var(--font-display)',
-                      fontSize: '16px',
+                      padding: '7px 11px',
+                      borderRadius: '13px',
+                      fontSize: '11.5px',
                       fontWeight: 700,
                       color: '#ffeaad',
-                      lineHeight: 1.1,
+                      cursor: 'pointer',
                     }}
                   >
-                    ShangHero
-                  </div>
-                  <div style={{ fontSize: '11px', opacity: 0.88, marginTop: '2px' }}>
-                    {stageInfo.label}
-                    {previewStage !== null ? ' (Preview)' : ''}
-                  </div>
-                </div>
+                    Preview: {stageInfo.label} ×
+                  </button>
+                )}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <div
