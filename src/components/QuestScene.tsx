@@ -585,7 +585,7 @@ const BrambleGolemArena: React.FC<{
     return () => window.clearTimeout(timer);
   }, [isVictory]);
 
-  // 60fps ambient twilight motes + dynamic combat sparks Canvas
+  // Clean 60fps Canvas ONLY for short-lived combat hit sparks & victory fireflies (no ambient swirls!)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -601,50 +601,25 @@ const BrambleGolemArena: React.FC<{
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    window.addEventListener('resize', resize);
 
-    const motes = Array.from({ length: 26 }, () => ({
-      x: Math.random() * 440,
-      y: Math.random() * 760,
-      r: 1.2 + Math.random() * 2.2,
-      vy: -0.22 - Math.random() * 0.35,
-      phase: Math.random() * Math.PI * 2,
-      isGold: Math.random() > 0.5,
-    }));
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(canvas);
+    window.addEventListener('resize', resize);
 
     const render = () => {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);
 
-      // Ambient drifting rune fireflies
-      for (const m of motes) {
-        m.phase += 0.028;
-        m.x += Math.sin(m.phase) * 0.32;
-        m.y += m.vy;
-        if (m.y < -10) {
-          m.y = h + 10;
-          m.x = Math.random() * w;
-        }
-        const a = 0.25 + Math.sin(m.phase * 1.4) * 0.28;
-        ctx.fillStyle =
-          isVictory || m.isGold
-            ? `rgba(255, 232, 146, ${a + (isVictory ? 0.25 : 0)})`
-            : `rgba(116, 240, 214, ${a})`;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Active spell & banishing sparks
+      // Active spell impact sparks & victory banishing fireflies
       const sparks = sparksRef.current;
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.life++;
         s.x += s.vx;
         s.y += s.vy;
-        s.vx *= 0.96;
-        s.vy *= 0.97;
+        s.vx *= 0.95;
+        s.vy *= 0.96;
         const t = 1 - s.life / s.maxLife;
         if (t <= 0) {
           sparks.splice(i, 1);
@@ -664,9 +639,10 @@ const BrambleGolemArena: React.FC<{
     animId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(animId);
+      ro?.disconnect();
       window.removeEventListener('resize', resize);
     };
-  }, [isVictory]);
+  }, []);
 
   const spriteAnimClass = isVictory
     ? 'anim-golem-banish'
@@ -690,7 +666,7 @@ const BrambleGolemArena: React.FC<{
           width: '100%',
           height: '100%',
           objectFit: 'cover',
-          objectPosition: 'center 58%',
+          objectPosition: 'center 62%',
           animation: phase === 'arrival' ? 'kenBurnsSlow 3.5s ease-out forwards' : undefined,
           filter: isVictory ? 'brightness(1.16) saturate(1.12)' : undefined,
           transition: 'filter 1.2s ease',
@@ -703,7 +679,7 @@ const BrambleGolemArena: React.FC<{
         style={{
           position: 'absolute',
           left: '50%',
-          bottom: phase === 'active' ? '6%' : '26%',
+          bottom: phase === 'active' ? '4%' : '26%',
           width: phase === 'active' ? '52%' : '76%',
           height: phase === 'active' ? '22%' : '14%',
           transform: 'translateX(-50%)',
@@ -718,37 +694,36 @@ const BrambleGolemArena: React.FC<{
         }}
       />
 
-      {/* Dynamic Soft Ground Shadow beneath the floating Golem */}
+      {/* Dynamic Soft Ground Shadow right on the carved stone rune circle */}
       {!isVictory && (
         <div
           style={{
             position: 'absolute',
             left: '50%',
-            bottom: phase === 'active' ? '10%' : '29%',
-            width: phase === 'active' ? '26%' : '42%',
+            bottom: phase === 'active' ? '8%' : '28%',
+            width: phase === 'active' ? '28%' : '42%',
             height: phase === 'active' ? '9%' : '5%',
             transform: 'translateX(-50%)',
             borderRadius: '50%',
-            background: 'radial-gradient(ellipse, rgba(8, 14, 12, 0.62) 0%, transparent 72%)',
+            background: 'radial-gradient(ellipse, rgba(8, 14, 12, 0.65) 0%, transparent 72%)',
             pointerEvents: 'none',
           }}
         />
       )}
 
-      {/* THE BRAMBLE GOLEM SPRITE (Seamless Full-HP -> Damaged transition at 50%!) */}
+      {/* THE BRAMBLE GOLEM SPRITE — Anchored right above the rune circle (no marginTop % clipping!) */}
       <div
         key={showSpellFx ? `hit-${hitPulse}` : showMissFx ? `miss-${phase}` : `idle-${phase}`}
         className={spriteAnimClass}
         style={{
           position: 'absolute',
           left: '50%',
-          top: phase === 'active' ? '48%' : '42%',
-          width: phase === 'active' ? '46%' : '78%',
-          height: phase === 'active' ? '86%' : '46%',
-          marginLeft: phase === 'active' ? '-23%' : '-39%',
-          marginTop: phase === 'active' ? '-43%' : '-23%',
+          bottom: phase === 'active' ? '12%' : '30%',
+          width: phase === 'active' ? '44%' : '74%',
+          height: phase === 'active' ? '78%' : '46%',
+          marginLeft: phase === 'active' ? '-22%' : '-37%',
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           justifyContent: 'center',
           pointerEvents: 'none',
         }}

@@ -387,7 +387,12 @@ export function App() {
     }
 
     if (isFinalCard) {
-      audioEngine.playVictoryFanfare();
+      if (dailyQuest.questId === 'foe') {
+        audioEngine.playBossAttack();
+        window.setTimeout(() => audioEngine.playVictoryFanfare(), 380);
+      } else {
+        audioEngine.playVictoryFanfare();
+      }
       const today = getTodayDateString();
       const yesterday = getTodayDateString(new Date(Date.now() - 86400000));
       const newStreak =
@@ -404,7 +409,11 @@ export function App() {
         totalQuestsCompleted: settings.totalQuestsCompleted + 1,
       });
     } else if (newBucket > prevBucket) {
-      audioEngine.playMilestone();
+      if (dailyQuest.questId === 'foe') {
+        audioEngine.playBossAttack();
+      } else {
+        audioEngine.playMilestone();
+      }
     } else {
       audioEngine.playPassHit();
     }

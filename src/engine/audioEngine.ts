@@ -209,6 +209,81 @@ class ShangHeroAudioEngine {
     notes.forEach((n, i) => this.playTone(n, i * 0.08, 0.52, 0.072, 'triangle'));
   }
 
+  /**
+   * Tactile RPG magical attack SFX for Bramble Golem 10% milestone strikes:
+   * rising arcane whoosh -> deep resonant impact thud + wood/crystal crack -> shimmering rune ring.
+   */
+  playBossAttack() {
+    this.unlock();
+    if (!this.sfxEnabled) return;
+    const ctx = this.getContext();
+    if (!ctx || ctx.state === 'suspended') return;
+    const now = ctx.currentTime;
+
+    // 1. Swift arcane spell whoosh (0.00s -> 0.13s)
+    const sweepOsc = ctx.createOscillator();
+    const sweepGain = ctx.createGain();
+    sweepOsc.type = 'sawtooth';
+    const sweepFilter = ctx.createBiquadFilter();
+    sweepFilter.type = 'bandpass';
+    sweepFilter.frequency.setValueAtTime(420, now);
+    sweepFilter.frequency.exponentialRampToValueAtTime(2200, now + 0.12);
+    sweepFilter.Q.value = 2.2;
+
+    sweepOsc.frequency.setValueAtTime(240, now);
+    sweepOsc.frequency.exponentialRampToValueAtTime(920, now + 0.12);
+    sweepGain.gain.setValueAtTime(0.001, now);
+    sweepGain.gain.exponentialRampToValueAtTime(0.085, now + 0.06);
+    sweepGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+    sweepOsc.connect(sweepFilter);
+    sweepFilter.connect(sweepGain);
+    sweepGain.connect(ctx.destination);
+    sweepOsc.start(now);
+    sweepOsc.stop(now + 0.16);
+
+    // 2. Heavy resonant boss impact thud (at t + 0.10s)
+    const hitTime = now + 0.1;
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'triangle';
+    thudOsc.frequency.setValueAtTime(175, hitTime);
+    thudOsc.frequency.exponentialRampToValueAtTime(42, hitTime + 0.24);
+    thudGain.gain.setValueAtTime(0.001, hitTime);
+    thudGain.gain.exponentialRampToValueAtTime(0.24, hitTime + 0.012);
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, hitTime + 0.28);
+    thudOsc.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thudOsc.start(hitTime);
+    thudOsc.stop(hitTime + 0.3);
+
+    // 3. Crisp bramble/crystal impact crackle noise burst (at t + 0.10s)
+    const burstLen = Math.floor(ctx.sampleRate * 0.18);
+    const burstBuf = ctx.createBuffer(1, burstLen, ctx.sampleRate);
+    const ch = burstBuf.getChannelData(0);
+    for (let i = 0; i < burstLen; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (burstLen * 0.28));
+    }
+    const burstSrc = ctx.createBufferSource();
+    burstSrc.buffer = burstBuf;
+    const burstFilter = ctx.createBiquadFilter();
+    burstFilter.type = 'bandpass';
+    burstFilter.frequency.setValueAtTime(1400, hitTime);
+    burstFilter.Q.value = 0.9;
+    const burstGain = ctx.createGain();
+    burstGain.gain.setValueAtTime(0.14, hitTime);
+    burstGain.gain.exponentialRampToValueAtTime(0.0001, hitTime + 0.18);
+    burstSrc.connect(burstFilter);
+    burstFilter.connect(burstGain);
+    burstGain.connect(ctx.destination);
+    burstSrc.start(hitTime);
+
+    // 4. Shimmering arcane rune ring after impact
+    this.playTone(880.0, 0.11, 0.36, 0.055, 'sine');
+    this.playTone(1318.51, 0.14, 0.44, 0.045, 'triangle');
+    this.playTone(1760.0, 0.18, 0.5, 0.03, 'sine');
+  }
+
   playQuestArrival() {
     this.unlock();
     const notes = [293.66, 440.0, 523.25, 587.33, 880.0];
