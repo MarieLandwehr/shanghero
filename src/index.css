@@ -6,21 +6,20 @@
   --forest-deep: #13211d;
   --forest-mid: #1d332c;
   --forest-moss: #2b4a3e;
-  --walnut-desk: #191410;
-  --parchment: #f1e4c6;
-  --parchment-deep: #dfca9e;
-  --ink: #271e14;
-  --ink-soft: #5f4e39;
+  --sheet-bg: #f6f0e2;
+  --sheet-warm: #efe6d3;
+  --ink: #241e17;
+  --ink-soft: #6e6150;
+  --ink-faint: rgba(94, 76, 52, 0.14);
   --gold: #c99438;
   --gold-bright: #f4cb68;
-  --teal-magic: #6ed6b8;
 
-  /* Storybook-harmonized 4-tone colors for aged scripture paper */
-  --tone-1: #9e3226; /* Antique cinnabar seal red */
-  --tone-2: #9c660e; /* Burnished ochre gold */
-  --tone-3: #226644; /* Deep botanical emerald */
-  --tone-4: #244c7a; /* Indigo ink */
-  --tone-5: #665b4c; /* Aged sepia */
+  /* Editorial storybook 4-tone colors — crisp & serene on warm paper */
+  --tone-1: #b03a2e; /* Warm cinnabar */
+  --tone-2: #a86c0c; /* Honey ochre */
+  --tone-3: #226b47; /* Botanical sage */
+  --tone-4: #245285; /* Ink indigo */
+  --tone-5: #695e4f; /* Soft stone */
 }
 
 * {
@@ -63,81 +62,68 @@ body,
 .tone-5 { color: var(--tone-5); }
 .tone-off { color: var(--ink); }
 
-/* Dark walnut leather desk surface under the flashcard deck */
-.scripture-desk {
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(72, 54, 34, 0.35) 0%, rgba(19, 15, 11, 0.96) 78%),
-    linear-gradient(180deg, #1d1813 0%, #14100c 100%);
-}
-
-/* Authentic aged scripture / illuminated manuscript parchment card */
-.scripture-card {
+/* Refined fine-grain handmade paper / scripture sheet (modern, calm, tactile) */
+.scripture-sheet {
   position: relative;
   color: var(--ink);
-  border-radius: 14px;
-  background-color: #efe1c0;
+  background-color: var(--sheet-bg);
   background-image:
-    /* Subtle organic tea-stained aged edges & warm center glow */
-    radial-gradient(ellipse at 50% 42%, rgba(255, 248, 228, 0.72) 0%, rgba(232, 211, 168, 0.35) 62%, rgba(164, 126, 72, 0.34) 100%),
-    /* Faint horizontal manuscript ruling lines */
-    repeating-linear-gradient(
-      180deg,
-      transparent 0px,
-      transparent 29px,
-      rgba(128, 96, 52, 0.055) 29px,
-      rgba(128, 96, 52, 0.055) 30px
-    ),
-    /* Procedural SVG fibrous vellum grain (works 100% offline!) */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.48 0 0 0 0 0.36 0 0 0 0 0.20 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  border: 1.5px solid #9c7944;
-  box-shadow:
-    0 14px 34px rgba(5, 8, 6, 0.62),
-    0 2px 6px rgba(0, 0, 0, 0.35),
-    inset 0 0 38px rgba(124, 86, 38, 0.24),
-    inset 0 0 0 4px rgba(246, 234, 204, 0.45),
-    inset 0 0 0 5px rgba(124, 92, 46, 0.34);
+    radial-gradient(ellipse at 50% 0%, rgba(255, 252, 244, 0.75) 0%, rgba(239, 229, 206, 0.4) 72%, rgba(214, 196, 160, 0.25) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.45 0 0 0 0 0.36 0 0 0 0 0.24 0 0 0 0.085 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
 }
 
-/* Keep parchment-card alias for modals/popovers */
+/* Modal / popover paper surface */
 .parchment-card {
   position: relative;
   color: var(--ink);
-  border-radius: 16px;
-  background-color: #efe1c0;
+  border-radius: 22px;
+  background-color: var(--sheet-bg);
   background-image:
-    radial-gradient(ellipse at 50% 42%, rgba(255, 248, 228, 0.72) 0%, rgba(232, 211, 168, 0.38) 66%, rgba(164, 126, 72, 0.32) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.48 0 0 0 0 0.36 0 0 0 0 0.20 0 0 0 0.15 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  border: 1.5px solid #9c7944;
-  box-shadow:
-    0 16px 38px rgba(4, 7, 5, 0.68),
-    inset 0 0 34px rgba(124, 86, 38, 0.22),
-    inset 0 0 0 4px rgba(246, 234, 204, 0.4),
-    inset 0 0 0 5px rgba(124, 92, 46, 0.28);
+    radial-gradient(ellipse at 50% 0%, rgba(255, 252, 244, 0.8) 0%, rgba(235, 223, 198, 0.5) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.45 0 0 0 0 0.36 0 0 0 0 0.24 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  border: 1px solid rgba(124, 98, 62, 0.22);
+  box-shadow: 0 20px 44px rgba(8, 12, 10, 0.45);
+}
+
+/* Clean inline tappable Hanzi character — NO surrounding box! */
+.hanzi-tap {
+  display: inline;
+  background: transparent;
+  border: none;
+  padding: 0 1px;
+  margin: 0;
+  font-family: var(--font-zh);
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.hanzi-tap:active {
+  background: rgba(168, 128, 64, 0.16);
 }
 
 .glass-pill {
-  background: rgba(16, 26, 22, 0.72);
+  background: rgba(16, 26, 22, 0.68);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(235, 212, 152, 0.28);
+  border: 1px solid rgba(235, 212, 152, 0.25);
   color: #f6efde;
 }
 
 .btn-hero {
-  background: linear-gradient(135deg, #e7bc5c 0%, #c48829 100%);
+  background: linear-gradient(135deg, #dfaf4f 0%, #c1872a 100%);
   color: #1c1409;
   font-weight: 800;
-  border: 1px solid rgba(255, 240, 195, 0.72);
+  border: none;
   border-radius: 14px;
-  box-shadow:
-    0 8px 24px rgba(196, 136, 41, 0.38),
-    inset 0 1px 0 rgba(255, 250, 230, 0.78);
+  box-shadow: 0 6px 18px rgba(168, 118, 34, 0.28);
   cursor: pointer;
   transition: transform 0.14s ease, filter 0.14s ease;
 }
 
 .btn-hero:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
   filter: brightness(0.95);
 }
 
@@ -159,7 +145,7 @@ body,
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: rgba(156, 121, 68, 0.4) transparent;
+  scrollbar-color: rgba(138, 112, 74, 0.28) transparent;
 }
 
 /* Keyframe living animations */
@@ -202,45 +188,45 @@ body,
 .anim-lantern { animation: lanternSway 3.8s ease-in-out infinite; transform-origin: top center; }
 .anim-shake { animation: shakeLight 0.35s ease; }
 
-/* Tactile manuscript grade buttons */
+/* Refined editorial grade buttons sitting directly on the parchment footer */
 .grade-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 10px 4px;
-  border-radius: 12px;
-  border: 1.5px solid transparent;
+  padding: 11px 4px;
+  border-radius: 13px;
+  border: 1px solid transparent;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition: transform 0.12s ease, background 0.14s ease;
 }
 
 .grade-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .grade-again {
-  background: linear-gradient(180deg, rgba(164, 52, 42, 0.32), rgba(124, 34, 28, 0.42));
-  border-color: rgba(218, 108, 94, 0.52);
-  color: #ffd6cf;
+  background: rgba(176, 58, 46, 0.11);
+  border-color: rgba(176, 58, 46, 0.25);
+  color: #8f2d23;
 }
 
 .grade-hard {
-  background: linear-gradient(180deg, rgba(176, 118, 28, 0.32), rgba(132, 84, 18, 0.42));
-  border-color: rgba(232, 174, 72, 0.52);
-  color: #ffe9be;
+  background: rgba(168, 108, 12, 0.11);
+  border-color: rgba(168, 108, 12, 0.26);
+  color: #805008;
 }
 
 .grade-good {
-  background: linear-gradient(180deg, rgba(38, 118, 78, 0.36), rgba(26, 86, 56, 0.46));
-  border-color: rgba(102, 208, 154, 0.58);
-  color: #cff8e2;
+  background: rgba(34, 107, 71, 0.13);
+  border-color: rgba(34, 107, 71, 0.28);
+  color: #1b593a;
 }
 
 .grade-easy {
-  background: linear-gradient(180deg, rgba(46, 106, 156, 0.34), rgba(32, 78, 118, 0.44));
-  border-color: rgba(124, 186, 238, 0.55);
-  color: #d2eaff;
+  background: rgba(36, 82, 133, 0.11);
+  border-color: rgba(36, 82, 133, 0.26);
+  color: #1d4470;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles, FastForward } from 'lucide-react';
+import { FastForward } from 'lucide-react';
 import type { QuestId } from '../types/shanghero';
 import { QUESTS } from '../data/quests';
 import { mediaUrl } from '../engine/offlineMediaCache';
@@ -56,7 +56,6 @@ interface QuestSceneProps {
   milestone: number;
   hitPulse: number;
   missPulse: number;
-  milestoneBanner: string | null;
   remainingCards: number;
   /** Active sequential clip queue for Quest 2 (Insect Village Festival) */
   hamletQueue: HamletClipId[];
@@ -74,7 +73,6 @@ export const QuestScene: React.FC<QuestSceneProps> = ({
   milestone,
   hitPulse,
   missPulse,
-  milestoneBanner,
   remainingCards,
   hamletQueue,
   hamletSettledBucket,
@@ -300,91 +298,49 @@ export const QuestScene: React.FC<QuestSceneProps> = ({
         </div>
       )}
 
-      {/* ACTIVE HUD: Sleek top progress pill + 10% milestone banner */}
+      {/* ACTIVE HUD: Whisper-thin progress bar + tiny remaining pill (zero text boxes blocking the video!) */}
       {phase === 'active' && (
         <>
           <div
             style={{
               position: 'absolute',
               top: '10px',
-              left: '52px',
-              right: '12px',
-              display: 'flex',
-              alignItems: 'center',
+              right: '10px',
+              padding: '4px 10px',
+              borderRadius: '999px',
+              background: 'rgba(15, 24, 20, 0.56)',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+              color: '#f8eed6',
+              fontSize: '11px',
+              fontWeight: 800,
+              letterSpacing: '0.02em',
+              pointerEvents: 'none',
+            }}
+          >
+            {remainingCards === 0 ? '100%' : `${Math.round(progressPct)}% · ${remainingCards} left`}
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: '4px',
+              background: 'rgba(12, 18, 15, 0.45)',
               pointerEvents: 'none',
             }}
           >
             <div
-              className="glass-pill"
               style={{
-                flex: 1,
-                padding: '6px 11px',
-                borderRadius: '14px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
+                height: '100%',
+                width: `${Math.min(100, Math.max(0, progressPct))}%`,
+                background: `linear-gradient(90deg, ${quest.accentColor}, #ffe58a)`,
+                transition: 'width 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                }}
-              >
-                <span style={{ color: '#f8da85' }}>{quest.title}</span>
-                <span style={{ opacity: 0.9 }}>
-                  {Math.round(progressPct)}% · {remainingCards === 0 ? 'Celebrating!' : `${remainingCards} left`}
-                </span>
-              </div>
-              <div
-                style={{
-                  height: '5px',
-                  borderRadius: '999px',
-                  background: 'rgba(255, 255, 255, 0.16)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${Math.min(100, Math.max(2, progressPct))}%`,
-                    background: `linear-gradient(90deg, ${quest.accentColor}, #ffe58a)`,
-                    borderRadius: '999px',
-                    transition: 'width 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
-                  }}
-                />
-              </div>
-            </div>
+            />
           </div>
-
-          {milestoneBanner && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '8px',
-                left: '12px',
-                right: '12px',
-                padding: '6px 11px',
-                borderRadius: '12px',
-                background: 'rgba(18, 30, 25, 0.86)',
-                border: '1px solid rgba(246, 206, 107, 0.52)',
-                color: '#ffefbf',
-                fontSize: '11.5px',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
-                pointerEvents: 'none',
-              }}
-            >
-              <Sparkles size={13} color="#f6ce6b" style={{ flexShrink: 0 }} />
-              <span>{milestoneBanner}</span>
-            </div>
-          )}
         </>
       )}
 

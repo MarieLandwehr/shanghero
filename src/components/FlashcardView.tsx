@@ -3,9 +3,6 @@ import {
   Volume2,
   Turtle,
   Eye,
-  Sparkles,
-  BookOpen,
-  MessageCircle,
   RotateCcw,
 } from 'lucide-react';
 import type {
@@ -42,7 +39,7 @@ const TonePinyin: React.FC<{ pinyin: string; enabled: boolean; size?: number }> 
 }) => {
   const tokens = useMemo(() => tokenizePinyin(pinyin), [pinyin]);
   return (
-    <span style={{ fontSize: `${size}px`, fontWeight: 700, letterSpacing: '0.01em' }}>
+    <span style={{ fontSize: `${size}px`, fontWeight: 700, letterSpacing: '0.015em' }}>
       {tokens.map((t, i) => (
         <span key={i} className={t.isWord ? getToneColorClass(t.tone, enabled) : ''}>
           {t.text}
@@ -51,44 +48,6 @@ const TonePinyin: React.FC<{ pinyin: string; enabled: boolean; size?: number }> 
     </span>
   );
 };
-
-/** Delicate engraved manuscript corner ornaments */
-const ScriptureCorners: React.FC = () => (
-  <>
-    {[
-      { top: 9, left: 9, rot: 0 },
-      { top: 9, right: 9, rot: 90 },
-      { bottom: 9, right: 9, rot: 180 },
-      { bottom: 9, left: 9, rot: 270 },
-    ].map((pos, idx) => (
-      <svg
-        key={idx}
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        style={{
-          position: 'absolute',
-          top: pos.top,
-          right: pos.right,
-          bottom: pos.bottom,
-          left: pos.left,
-          transform: `rotate(${pos.rot}deg)`,
-          pointerEvents: 'none',
-          opacity: 0.42,
-        }}
-      >
-        <path
-          d="M2,18 L2,4 Q2,2 4,2 L18,2 M6,14 L6,6 L14,6 M2,9 Q7,9 9,2"
-          fill="none"
-          stroke="#704f24"
-          strokeWidth="1.35"
-          strokeLinecap="round"
-        />
-        <circle cx="9.5" cy="9.5" r="1.4" fill="#8b622c" />
-      </svg>
-    ))}
-  </>
-);
 
 export const FlashcardView: React.FC<FlashcardViewProps> = ({
   card,
@@ -174,32 +133,33 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
     }
   };
 
-  const renderClickableHanzi = (text: string, pinyinString: string, fontSize: number) => {
+  /**
+   * Renders clean, flowing, unboxed tone-colored Chinese typography.
+   * Every individual character is still smoothly tappable to inspect its components!
+   */
+  const renderFlowingClickableHanzi = (
+    text: string,
+    pinyinString: string,
+    fontSize: number
+  ) => {
     const syllables = tokenizePinyin(pinyinString).filter((t) => t.isWord);
     let sylIdx = 0;
 
     return (
       <div
         style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'center',
-          gap: '4px',
+          fontFamily: 'var(--font-zh)',
+          fontSize: `${fontSize}px`,
+          fontWeight: 700,
+          lineHeight: 1.38,
+          letterSpacing: '0.03em',
+          textAlign: 'center',
         }}
       >
         {Array.from(text).map((ch, idx) => {
           if (!isChineseChar(ch)) {
             return (
-              <span
-                key={idx}
-                style={{
-                  fontFamily: 'var(--font-zh)',
-                  fontSize: `${fontSize}px`,
-                  fontWeight: 700,
-                  color: 'var(--ink)',
-                  alignSelf: 'center',
-                }}
-              >
+              <span key={idx} style={{ color: 'var(--ink)' }}>
                 {ch}
               </span>
             );
@@ -217,20 +177,11 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
           return (
             <button
               key={idx}
+              type="button"
               onClick={() => inspectCharacter(ch)}
               title={`Inspect ${ch}`}
-              className={getToneColorClass(tone, settings.showToneColors)}
-              style={{
-                fontFamily: 'var(--font-zh)',
-                fontSize: `${fontSize}px`,
-                fontWeight: 700,
-                background: 'rgba(130, 94, 42, 0.1)',
-                border: '1px dashed rgba(130, 94, 42, 0.44)',
-                borderRadius: '10px',
-                padding: '2px 8px',
-                cursor: 'pointer',
-                lineHeight: 1.25,
-              }}
+              className={`hanzi-tap ${getToneColorClass(tone, settings.showToneColors)}`}
+              style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
             >
               {ch}
             </button>
@@ -245,74 +196,45 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
 
   return (
     <div
-      className="scripture-desk"
+      className="scripture-sheet"
       style={{
         flex: 1,
         minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
-        padding: '12px 14px 14px',
-        gap: '10px',
       }}
     >
-      {/* Aged Scripture Manuscript Card */}
+      {/* Scrollable Airy Book-Page Body */}
       <div
-        className="scripture-card scroll-area"
+        className="scroll-area"
         style={{
           flex: 1,
           minHeight: 0,
-          padding: '18px 20px',
+          padding: '18px 24px 28px',
           display: 'flex',
           flexDirection: 'column',
         }}
       >
-        <ScriptureCorners />
-
-        {/* Faint Antique Seal Watermark */}
-        <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            fontFamily: 'var(--font-zh)',
-            fontSize: '128px',
-            fontWeight: 700,
-            color: 'rgba(116, 82, 38, 0.045)',
-            pointerEvents: 'none',
-            userSelect: 'none',
-          }}
-        >
-          尚
-        </div>
-
-        {/* Top Meta Strip */}
+        {/* Minimal Meta Row */}
         <div
           style={{
-            position: 'relative',
-            zIndex: 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '10px',
+            marginBottom: '14px',
           }}
         >
           <span
             style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '10.5px',
-              fontWeight: 700,
-              letterSpacing: '0.1em',
+              fontSize: '11px',
+              fontWeight: 800,
+              letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              padding: '3px 10px',
-              borderRadius: '6px',
-              border: '1px solid rgba(118, 84, 38, 0.35)',
-              background: 'rgba(130, 94, 42, 0.09)',
-              color: '#5a3f1c',
+              color: 'var(--ink-soft)',
+              opacity: 0.78,
             }}
           >
-            {card.type === 'word' ? 'Scroll · Character' : 'Scroll · Phrase'}
+            {card.type === 'word' ? 'Character · Word' : 'Phrase'}
           </span>
 
           {missedEarlierInRound && (
@@ -321,16 +243,12 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '11px',
+                fontSize: '11.5px',
                 fontWeight: 800,
-                padding: '3px 9px',
-                borderRadius: '6px',
-                background: 'rgba(158, 50, 38, 0.14)',
-                border: '1px solid rgba(158, 50, 38, 0.32)',
-                color: '#8c281e',
+                color: '#9c3226',
               }}
             >
-              <RotateCcw size={11} /> Retry Round
+              <RotateCcw size={12} /> Retry Round
             </span>
           )}
         </div>
@@ -339,16 +257,14 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
         {!flipped ? (
           <div
             style={{
-              position: 'relative',
-              zIndex: 1,
               flex: 1,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               textAlign: 'center',
-              gap: '12px',
-              padding: '8px 4px',
+              gap: '16px',
+              padding: '12px 4px',
             }}
           >
             {card.type === 'word' ? (
@@ -356,17 +272,16 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                 <div
                   style={{
                     fontFamily: 'var(--font-zh)',
-                    fontSize: card.hanzi.length > 2 ? '46px' : '64px',
+                    fontSize: card.hanzi.length > 2 ? '52px' : '72px',
                     fontWeight: 700,
                     color: 'var(--ink)',
                     lineHeight: 1.15,
-                    textShadow: '0 1px 0 rgba(255,250,235,0.7)',
                   }}
                 >
                   {card.hanzi}
                 </div>
                 {showHint && (
-                  <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={20} />
+                  <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={21} />
                 )}
               </>
             ) : isPhraseZhFront ? (
@@ -374,66 +289,50 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                 <div
                   style={{
                     fontFamily: 'var(--font-zh)',
-                    fontSize: '30px',
+                    fontSize: '34px',
                     fontWeight: 700,
                     color: 'var(--ink)',
-                    lineHeight: 1.35,
+                    lineHeight: 1.38,
                   }}
                 >
                   {card.chinese}
                 </div>
                 {showHint && (
-                  <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={17} />
+                  <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={18} />
                 )}
               </>
             ) : (
               <>
                 <div
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     color: 'var(--ink-soft)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
+                    letterSpacing: '0.06em',
                   }}
                 >
-                  Recall in Mandarin
+                  How do you say this in Chinese?
                 </div>
                 <div
                   style={{
-                    fontSize: '24px',
+                    fontSize: '27px',
                     fontWeight: 800,
                     color: 'var(--ink)',
-                    lineHeight: 1.32,
+                    lineHeight: 1.34,
+                    maxWidth: '330px',
                   }}
                 >
                   {card.english}
                 </div>
                 {showHint && (
-                  <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={17} />
+                  <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={18} />
                 )}
               </>
             )}
 
-            {/* Front Helper Controls */}
-            <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-              <button
-                onClick={() => setShowHint((v) => !v)}
-                style={{
-                  border: '1px solid rgba(118, 84, 38, 0.38)',
-                  background: 'rgba(255, 248, 228, 0.65)',
-                  color: 'var(--ink-soft)',
-                  borderRadius: '10px',
-                  padding: '7px 12px',
-                  fontSize: '12.5px',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  cursor: 'pointer',
-                }}
-              >
+            {/* Calm, lightweight front helpers */}
+            <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+              <button onClick={() => setShowHint((v) => !v)} style={softPillBtn}>
                 <Eye size={14} /> {showHint ? 'Hide Pinyin' : 'Pinyin Hint'}
               </button>
 
@@ -441,35 +340,14 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                 <>
                   <button
                     onClick={() => audioEngine.speakChinese(chinesePromptText, false)}
-                    style={{
-                      border: '1px solid rgba(34, 102, 68, 0.34)',
-                      background: 'rgba(34, 102, 68, 0.1)',
-                      color: '#1b5336',
-                      borderRadius: '10px',
-                      padding: '7px 12px',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      cursor: 'pointer',
-                    }}
+                    style={softAudioBtn}
                   >
                     <Volume2 size={14} /> Listen
                   </button>
                   <button
                     onClick={() => audioEngine.speakChinese(chinesePromptText, true)}
                     aria-label="Slow Mandarin audio"
-                    style={{
-                      border: '1px solid rgba(34, 102, 68, 0.34)',
-                      background: 'rgba(34, 102, 68, 0.08)',
-                      color: '#1b5336',
-                      borderRadius: '10px',
-                      padding: '7px 10px',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                    }}
+                    style={softAudioBtn}
                   >
                     <Turtle size={15} />
                   </button>
@@ -478,20 +356,20 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
             </div>
           </div>
         ) : (
-          /* BACK STATE */
-          <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          /* BACK STATE — Airy, Editorial, Uncramped Scrollable Page */
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingBottom: '12px' }}>
             {card.type === 'word' ? (
               <WordBackContent
                 card={card}
                 settings={settings}
-                renderClickableHanzi={renderClickableHanzi}
+                renderFlowingClickableHanzi={renderFlowingClickableHanzi}
                 onInspectChar={inspectCharacter}
               />
             ) : (
               <PhraseBackContent
                 card={card}
                 settings={settings}
-                renderClickableHanzi={renderClickableHanzi}
+                renderFlowingClickableHanzi={renderFlowingClickableHanzi}
                 onInspectChar={inspectCharacter}
               />
             )}
@@ -499,48 +377,50 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Action Bar: Reveal OR 4 FSRS Buttons */}
-      {!flipped ? (
-        <button
-          onClick={handleFlip}
-          className="btn-hero"
-          style={{
-            width: '100%',
-            padding: '15px',
-            fontSize: '15.5px',
-            fontFamily: 'var(--font-display)',
-            letterSpacing: '0.06em',
-          }}
-        >
-          Reveal Scripture
-        </button>
-      ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
-            gap: '8px',
-          }}
-        >
-          {(
-            [
-              { grade: 'again', label: 'Again', cls: 'grade-again' },
-              { grade: 'hard', label: 'Hard', cls: 'grade-hard' },
-              { grade: 'good', label: 'Good', cls: 'grade-good' },
-              { grade: 'easy', label: 'Easy', cls: 'grade-easy' },
-            ] as const
-          ).map((b) => (
-            <button
-              key={b.grade}
-              onClick={() => onGrade(b.grade)}
-              className={`grade-btn ${b.cls}`}
-            >
-              <span style={{ fontSize: '13.5px' }}>{b.label}</span>
-              <span style={{ fontSize: '10.5px', opacity: 0.85 }}>{intervals[b.grade]}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Pinned Clean Bottom Action Footer */}
+      <div
+        style={{
+          padding: '10px 18px 16px',
+          borderTop: '1px solid var(--ink-faint)',
+          background: 'rgba(246, 240, 226, 0.88)',
+        }}
+      >
+        {!flipped ? (
+          <button
+            onClick={handleFlip}
+            className="btn-hero"
+            style={{ width: '100%', padding: '15px', fontSize: '16px', letterSpacing: '0.02em' }}
+          >
+            Show Answer
+          </button>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gap: '8px',
+            }}
+          >
+            {(
+              [
+                { grade: 'again', label: 'Again', cls: 'grade-again' },
+                { grade: 'hard', label: 'Hard', cls: 'grade-hard' },
+                { grade: 'good', label: 'Good', cls: 'grade-good' },
+                { grade: 'easy', label: 'Easy', cls: 'grade-easy' },
+              ] as const
+            ).map((b) => (
+              <button
+                key={b.grade}
+                onClick={() => onGrade(b.grade)}
+                className={`grade-btn ${b.cls}`}
+              >
+                <span style={{ fontSize: '13.5px' }}>{b.label}</span>
+                <span style={{ fontSize: '10.5px', opacity: 0.78 }}>{intervals[b.grade]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <CharacterPopover
         part={selectedChar}
@@ -551,214 +431,195 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
   );
 };
 
+const softPillBtn: React.CSSProperties = {
+  border: '1px solid rgba(110, 97, 80, 0.22)',
+  background: 'rgba(255, 255, 255, 0.42)',
+  color: 'var(--ink-soft)',
+  borderRadius: '999px',
+  padding: '7px 14px',
+  fontSize: '12.5px',
+  fontWeight: 700,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  cursor: 'pointer',
+};
+
+const softAudioBtn: React.CSSProperties = {
+  border: '1px solid rgba(34, 107, 71, 0.22)',
+  background: 'rgba(34, 107, 71, 0.08)',
+  color: '#1e5e3d',
+  borderRadius: '999px',
+  padding: '7px 13px',
+  fontSize: '12.5px',
+  fontWeight: 700,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '5px',
+  cursor: 'pointer',
+};
+
+const sectionHeading: React.CSSProperties = {
+  fontSize: '11px',
+  fontWeight: 800,
+  letterSpacing: '0.1em',
+  textTransform: 'uppercase',
+  color: 'var(--ink-soft)',
+  opacity: 0.78,
+  marginBottom: '8px',
+};
+
+const dividerStyle: React.CSSProperties = {
+  height: '1px',
+  background: 'var(--ink-faint)',
+  width: '100%',
+};
+
 const WordBackContent: React.FC<{
   card: WordCard;
   settings: AppSettings;
-  renderClickableHanzi: (t: string, p: string, s: number) => React.ReactNode;
+  renderFlowingClickableHanzi: (t: string, p: string, s: number) => React.ReactNode;
   onInspectChar: (ch: string) => void;
-}> = ({ card, settings, renderClickableHanzi, onInspectChar }) => (
+}> = ({ card, settings, renderFlowingClickableHanzi, onInspectChar }) => (
   <>
-    <div style={{ textAlign: 'center' }}>
-      {renderClickableHanzi(card.hanzi, card.pinyin, card.hanzi.length > 2 ? 36 : 46)}
-      <div style={{ fontSize: '10.5px', color: 'var(--ink-soft)', marginTop: '4px' }}>
-        Tap any character to inspect its components
-      </div>
+    {/* Hero Meaning & Flowing Tappable Characters */}
+    <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+      {renderFlowingClickableHanzi(card.hanzi, card.pinyin, card.hanzi.length > 2 ? 42 : 56)}
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          marginTop: '8px',
-        }}
-      >
-        <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={18} />
-        <button
-          onClick={() => audioEngine.speakChinese(card.hanzi, false)}
-          style={{
-            border: '1px solid rgba(34, 102, 68, 0.25)',
-            background: 'rgba(34, 102, 68, 0.12)',
-            color: '#1b5336',
-            borderRadius: '8px',
-            padding: '4px 8px',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-          }}
-        >
-          <Volume2 size={14} />
-        </button>
-        <button
-          onClick={() => audioEngine.speakChinese(card.hanzi, true)}
-          style={{
-            border: '1px solid rgba(34, 102, 68, 0.25)',
-            background: 'rgba(34, 102, 68, 0.08)',
-            color: '#1b5336',
-            borderRadius: '8px',
-            padding: '4px 7px',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-          }}
-        >
-          <Turtle size={14} />
-        </button>
-      </div>
+      <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={19} />
 
-      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--ink)', marginTop: '5px' }}>
+      <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--ink)', marginTop: '2px' }}>
         {card.meaning}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+        <button onClick={() => audioEngine.speakChinese(card.hanzi, false)} style={softAudioBtn}>
+          <Volume2 size={14} /> Listen
+        </button>
+        <button onClick={() => audioEngine.speakChinese(card.hanzi, true)} style={softAudioBtn} aria-label="Slow speed">
+          <Turtle size={14} /> Slow
+        </button>
+      </div>
+
+      <div style={{ fontSize: '11.5px', color: 'var(--ink-soft)', opacity: 0.72, marginTop: '2px' }}>
+        Tap any character above to inspect its building blocks
       </div>
     </div>
 
-    {card.characters.length > 0 && (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
-        {card.characters.map((ch, i) => (
-          <button
-            key={i}
-            onClick={() => onInspectChar(ch.char)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 10px',
-              borderRadius: '9px',
-              background: 'rgba(255, 248, 228, 0.62)',
-              border: '1px solid rgba(130, 94, 42, 0.35)',
-              cursor: 'pointer',
-              fontSize: '12.5px',
-              color: 'var(--ink)',
-            }}
-          >
-            <strong style={{ fontFamily: 'var(--font-zh)', fontSize: '15px' }}>{ch.char}</strong>
-            <span style={{ color: 'var(--ink-soft)' }}>{ch.meaning}</span>
-          </button>
-        ))}
-      </div>
-    )}
-
+    {/* Story / Mnemonic */}
     {card.story && (
-      <div
-        style={{
-          padding: '10px 12px',
-          borderRadius: '10px',
-          background: 'rgba(176, 128, 48, 0.12)',
-          border: '1px solid rgba(156, 112, 42, 0.32)',
-          fontSize: '13px',
-          lineHeight: 1.45,
-          display: 'flex',
-          gap: '8px',
-        }}
-      >
-        <Sparkles size={15} color="#8c5f12" style={{ marginTop: '2px', flexShrink: 0 }} />
-        <span>{card.story}</span>
-      </div>
-    )}
-
-    {card.compound && (
-      <div
-        style={{
-          padding: '9px 12px',
-          borderRadius: '10px',
-          background: 'rgba(255, 249, 232, 0.52)',
-          border: '1px solid rgba(130, 94, 42, 0.28)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-        }}
-      >
+      <>
+        <div style={dividerStyle} />
         <div>
-          <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--ink-soft)', textTransform: 'uppercase' }}>
-            Compound Word
-          </div>
-          <div style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--font-zh)' }}>
-            {card.compound.hanzi}{' '}
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', color: 'var(--ink-soft)' }}>
-              ({card.compound.pinyin}) — {card.compound.meaning}
-            </span>
-          </div>
-        </div>
-        <button
-          onClick={() => audioEngine.speakChinese(card.compound!.hanzi)}
-          style={{
-            border: 'none',
-            background: 'rgba(34, 102, 68, 0.12)',
-            color: '#1b5336',
-            borderRadius: '8px',
-            padding: '6px',
-            cursor: 'pointer',
-          }}
-        >
-          <Volume2 size={14} />
-        </button>
-      </div>
-    )}
-
-    {card.example && (
-      <div
-        style={{
-          padding: '10px 12px',
-          borderRadius: '10px',
-          background: 'rgba(255, 249, 232, 0.52)',
-          border: '1px solid rgba(130, 94, 42, 0.28)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '4px',
-          }}
-        >
-          <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--ink-soft)', textTransform: 'uppercase' }}>
-            Example Sentence
-          </span>
-          <button
-            onClick={() => audioEngine.speakChinese(card.example!.hanzi)}
+          <div style={sectionHeading}>Story & Memory</div>
+          <div
             style={{
-              border: 'none',
-              background: 'rgba(34, 102, 68, 0.12)',
-              color: '#1b5336',
-              borderRadius: '7px',
-              padding: '3px 7px',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              fontSize: '11px',
-              fontWeight: 700,
+              borderLeft: '2.5px solid rgba(196, 146, 56, 0.55)',
+              paddingLeft: '14px',
+              fontSize: '14.5px',
+              lineHeight: 1.6,
+              color: '#382d1e',
             }}
           >
-            <Volume2 size={12} /> Play
+            {card.story}
+          </div>
+        </div>
+      </>
+    )}
+
+    {/* Character Components List (Clean flowing rows, zero squeezed boxes) */}
+    {card.characters.length > 0 && (
+      <>
+        <div style={dividerStyle} />
+        <div>
+          <div style={sectionHeading}>Character Parts</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {card.characters.map((ch, i) => (
+              <button
+                key={i}
+                onClick={() => onInspectChar(ch.char)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: '12px',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '2px 0',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  color: 'var(--ink)',
+                }}
+              >
+                <span style={{ fontFamily: 'var(--font-zh)', fontSize: '22px', fontWeight: 700, minWidth: '28px' }}>
+                  {ch.char}
+                </span>
+                <span style={{ fontSize: '14px', color: 'var(--ink-soft)', fontWeight: 700 }}>
+                  {ch.pinyin}
+                </span>
+                <span style={{ fontSize: '14.5px', color: 'var(--ink)' }}>{ch.meaning}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </>
+    )}
+
+    {/* Compound Word */}
+    {card.compound && (
+      <>
+        <div style={dividerStyle} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div>
+            <div style={sectionHeading}>Related Word</div>
+            <div style={{ fontFamily: 'var(--font-zh)', fontSize: '19px', fontWeight: 700 }}>
+              {card.compound.hanzi}
+            </div>
+            <div style={{ fontSize: '14px', color: 'var(--ink-soft)', marginTop: '2px' }}>
+              {card.compound.pinyin} · {card.compound.meaning}
+            </div>
+          </div>
+          <button
+            onClick={() => audioEngine.speakChinese(card.compound!.hanzi)}
+            style={softAudioBtn}
+            aria-label="Play compound word"
+          >
+            <Volume2 size={15} />
           </button>
         </div>
-        <div style={{ fontFamily: 'var(--font-zh)', fontSize: '16px', fontWeight: 700 }}>
-          {card.example.hanzi}
+      </>
+    )}
+
+    {/* Example Sentence */}
+    {card.example && (
+      <>
+        <div style={dividerStyle} />
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <div style={{ ...sectionHeading, marginBottom: 0 }}>Example Sentence</div>
+            <button onClick={() => audioEngine.speakChinese(card.example!.hanzi)} style={softAudioBtn}>
+              <Volume2 size={13} /> Play
+            </button>
+          </div>
+          <div style={{ fontFamily: 'var(--font-zh)', fontSize: '18.5px', fontWeight: 700, lineHeight: 1.45 }}>
+            {card.example.hanzi}
+          </div>
+          <div style={{ marginTop: '4px' }}>
+            <TonePinyin pinyin={card.example.pinyin} enabled={settings.showToneColors} size={13.5} />
+          </div>
+          <div style={{ fontSize: '14.5px', color: 'var(--ink-soft)', marginTop: '4px', lineHeight: 1.5 }}>
+            {card.example.english}
+          </div>
         </div>
-        <div style={{ marginTop: '2px' }}>
-          <TonePinyin pinyin={card.example.pinyin} enabled={settings.showToneColors} size={12.5} />
-        </div>
-        <div style={{ fontSize: '13px', color: 'var(--ink-soft)', marginTop: '2px' }}>
-          {card.example.english}
-        </div>
-      </div>
+      </>
     )}
 
     {card.note && (
-      <div
-        style={{
-          fontSize: '12.5px',
-          color: 'var(--ink-soft)',
-          display: 'flex',
-          gap: '6px',
-          alignItems: 'flex-start',
-        }}
-      >
-        <BookOpen size={14} style={{ marginTop: '2px', flexShrink: 0 }} />
-        <span>{card.note}</span>
-      </div>
+      <>
+        <div style={dividerStyle} />
+        <div style={{ fontSize: '13.5px', color: 'var(--ink-soft)', lineHeight: 1.55 }}>
+          {card.note}
+        </div>
+      </>
     )}
   </>
 );
@@ -766,172 +627,149 @@ const WordBackContent: React.FC<{
 const PhraseBackContent: React.FC<{
   card: PhraseCard;
   settings: AppSettings;
-  renderClickableHanzi: (t: string, p: string, s: number) => React.ReactNode;
+  renderFlowingClickableHanzi: (t: string, p: string, s: number) => React.ReactNode;
   onInspectChar: (ch: string) => void;
-}> = ({ card, settings, renderClickableHanzi, onInspectChar }) => (
+}> = ({ card, settings, renderFlowingClickableHanzi, onInspectChar }) => (
   <>
-    <div style={{ textAlign: 'center' }}>
-      {renderClickableHanzi(card.chinese, card.pinyin, 27)}
-      <div style={{ fontSize: '10.5px', color: 'var(--ink-soft)', marginTop: '4px' }}>
-        Tap any character to inspect its components
-      </div>
+    {/* Hero Flowing Unboxed Chinese Phrase */}
+    <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+      {renderFlowingClickableHanzi(card.chinese, card.pinyin, 32)}
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '7px',
-          marginTop: '7px',
-        }}
-      >
-        <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={15.5} />
-        <button
-          onClick={() => audioEngine.speakChinese(card.chinese, false)}
-          style={{
-            border: '1px solid rgba(34, 102, 68, 0.25)',
-            background: 'rgba(34, 102, 68, 0.12)',
-            color: '#1b5336',
-            borderRadius: '8px',
-            padding: '4px 7px',
-            cursor: 'pointer',
-          }}
-        >
-          <Volume2 size={14} />
-        </button>
-        <button
-          onClick={() => audioEngine.speakChinese(card.chinese, true)}
-          style={{
-            border: '1px solid rgba(34, 102, 68, 0.25)',
-            background: 'rgba(34, 102, 68, 0.08)',
-            color: '#1b5336',
-            borderRadius: '8px',
-            padding: '4px 7px',
-            cursor: 'pointer',
-          }}
-        >
-          <Turtle size={14} />
-        </button>
-      </div>
+      <TonePinyin pinyin={card.pinyin} enabled={settings.showToneColors} size={17} />
 
-      <div style={{ fontSize: '17px', fontWeight: 800, color: 'var(--ink)', marginTop: '4px' }}>
+      <div style={{ fontSize: '19px', fontWeight: 800, color: 'var(--ink)', marginTop: '2px' }}>
         {card.english}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+        <button onClick={() => audioEngine.speakChinese(card.chinese, false)} style={softAudioBtn}>
+          <Volume2 size={14} /> Listen
+        </button>
+        <button onClick={() => audioEngine.speakChinese(card.chinese, true)} style={softAudioBtn} aria-label="Slow speed">
+          <Turtle size={14} /> Slow
+        </button>
+      </div>
+
+      <div style={{ fontSize: '11.5px', color: 'var(--ink-soft)', opacity: 0.72, marginTop: '2px' }}>
+        Tap any character above to inspect its breakdown
       </div>
     </div>
 
+    {/* Word-by-Word Breakdown (Airy horizontal wrap, no boxed tiles!) */}
     {card.breakdown.length > 0 && (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
-        {card.breakdown.map((b, i) => (
-          <button
-            key={i}
-            onClick={() => {
-              const firstZh = Array.from(b.hanzi).find(isChineseChar);
-              if (firstZh) onInspectChar(firstZh);
-            }}
-            style={{
-              display: 'inline-flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              padding: '5px 9px',
-              borderRadius: '9px',
-              background: 'rgba(255, 248, 228, 0.62)',
-              border: '1px solid rgba(130, 94, 42, 0.3)',
-              cursor: 'pointer',
-              color: 'var(--ink)',
-            }}
-          >
-            <span style={{ fontFamily: 'var(--font-zh)', fontSize: '15px', fontWeight: 700 }}>
-              {b.hanzi}
-            </span>
-            <span style={{ fontSize: '10.5px', color: 'var(--ink-soft)' }}>{b.meaning}</span>
-          </button>
-        ))}
-      </div>
-    )}
-
-    {card.usage && (
-      <div
-        style={{
-          padding: '9px 12px',
-          borderRadius: '10px',
-          background: 'rgba(176, 128, 48, 0.11)',
-          border: '1px solid rgba(156, 112, 42, 0.28)',
-          fontSize: '12.5px',
-          lineHeight: 1.45,
-          color: '#3b2c17',
-        }}
-      >
-        {card.usage}
-      </div>
-    )}
-
-    {card.dialogue && card.dialogue.length >= 2 && (
-      <div
-        style={{
-          padding: '10px 12px',
-          borderRadius: '10px',
-          background: 'rgba(255, 249, 232, 0.56)',
-          border: '1px solid rgba(130, 94, 42, 0.28)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            fontSize: '10px',
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            color: 'var(--ink-soft)',
-          }}
-        >
-          <MessageCircle size={12} /> Mini Dialogue (tap line to hear)
-        </div>
-        {card.dialogue.map((line, i) => (
-          <div
-            key={i}
-            onClick={() => audioEngine.speakChinese(line.hanzi)}
-            style={{
-              display: 'flex',
-              gap: '8px',
-              alignItems: 'flex-start',
-              cursor: 'pointer',
-              padding: '5px 7px',
-              borderRadius: '8px',
-              background: i === 0 ? 'rgba(34, 102, 68, 0.08)' : 'rgba(36, 76, 122, 0.08)',
-            }}
-          >
-            <span
-              style={{
-                width: '20px',
-                height: '20px',
-                borderRadius: '50%',
-                background: i === 0 ? '#226644' : '#244c7a',
-                color: '#fff',
-                fontSize: '11px',
-                fontWeight: 800,
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
-                marginTop: '2px',
-              }}
-            >
-              {line.speaker}
-            </span>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontFamily: 'var(--font-zh)', fontSize: '14.5px', fontWeight: 700 }}>
-                {line.hanzi}
-              </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--ink-soft)' }}>{line.pinyin}</div>
-              <div style={{ fontSize: '12px', color: '#463a2a' }}>{line.english}</div>
-            </div>
-            <Volume2 size={13} color="#5f4e39" style={{ marginTop: '4px', flexShrink: 0 }} />
+      <>
+        <div style={dividerStyle} />
+        <div>
+          <div style={sectionHeading}>Word Breakdown</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+            {card.breakdown.map((b, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  const firstZh = Array.from(b.hanzi).find(isChineseChar);
+                  if (firstZh) onInspectChar(firstZh);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: '10px',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '2px 0',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  color: 'var(--ink)',
+                }}
+              >
+                <span style={{ fontFamily: 'var(--font-zh)', fontSize: '18px', fontWeight: 700 }}>
+                  {b.hanzi}
+                </span>
+                <span style={{ fontSize: '13.5px', color: 'var(--ink-soft)', fontWeight: 700 }}>
+                  {b.pinyin}
+                </span>
+                <span style={{ fontSize: '14px', color: 'var(--ink)', opacity: 0.88 }}>
+                  — {b.meaning}
+                </span>
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      </>
+    )}
+
+    {/* Usage Note */}
+    {card.usage && (
+      <>
+        <div style={dividerStyle} />
+        <div>
+          <div style={sectionHeading}>Usage</div>
+          <div
+            style={{
+              borderLeft: '2.5px solid rgba(196, 146, 56, 0.55)',
+              paddingLeft: '14px',
+              fontSize: '14.5px',
+              lineHeight: 1.58,
+              color: '#382d1e',
+            }}
+          >
+            {card.usage}
+          </div>
+        </div>
+      </>
+    )}
+
+    {/* 2-Line Mini Dialogue (Open, calm layout) */}
+    {card.dialogue && card.dialogue.length >= 2 && (
+      <>
+        <div style={dividerStyle} />
+        <div>
+          <div style={sectionHeading}>Mini Dialogue · Tap to Hear</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {card.dialogue.map((line, i) => (
+              <div
+                key={i}
+                onClick={() => audioEngine.speakChinese(line.hanzi)}
+                style={{
+                  display: 'flex',
+                  gap: '12px',
+                  alignItems: 'flex-start',
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  style={{
+                    width: '22px',
+                    height: '22px',
+                    borderRadius: '50%',
+                    background: i === 0 ? 'rgba(34, 107, 71, 0.16)' : 'rgba(36, 82, 133, 0.16)',
+                    color: i === 0 ? '#1d5d3d' : '#1f4775',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                    marginTop: '3px',
+                  }}
+                >
+                  {line.speaker}
+                </span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontFamily: 'var(--font-zh)', fontSize: '16.5px', fontWeight: 700, lineHeight: 1.4 }}>
+                    {line.hanzi}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: 'var(--ink-soft)', marginTop: '2px' }}>
+                    {line.pinyin}
+                  </div>
+                  <div style={{ fontSize: '13.5px', color: '#463b2c', marginTop: '2px', lineHeight: 1.45 }}>
+                    {line.english}
+                  </div>
+                </div>
+                <Volume2 size={14} color="#6e6150" style={{ marginTop: '5px', flexShrink: 0, opacity: 0.7 }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </>
     )}
   </>
 );

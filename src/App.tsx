@@ -79,7 +79,6 @@ export function App() {
 
   const [hitPulse, setHitPulse] = useState(0);
   const [missPulse, setMissPulse] = useState(0);
-  const [milestoneBanner, setMilestoneBanner] = useState<string | null>(null);
   const [celebratingHome, setCelebratingHome] = useState(false);
   const [previewStage, setPreviewStage] = useState<VillageStage | null>(null);
   const [offlineCacheStatus, setOfflineCacheStatus] = useState({
@@ -271,7 +270,6 @@ export function App() {
       // Once the final Celebration.mp4 clip finishes at 100%, fade cleanly to full-screen Quest Finished!
       if (finishedClip === 'celebration' && rest.length === 0) {
         setAwaitingFinaleFade(false);
-        setMilestoneBanner(null);
         setQuestPhase('victory');
       }
       return rest;
@@ -407,9 +405,6 @@ export function App() {
       });
     } else if (newBucket > prevBucket) {
       audioEngine.playMilestone();
-      const beatText = QUESTS[dailyQuest.questId].milestones[Math.min(9, newBucket - 1)];
-      setMilestoneBanner(`${newBucket * 10}% — ${beatText}`);
-      window.setTimeout(() => setMilestoneBanner(null), 3400);
     } else {
       audioEngine.playPassHit();
     }
@@ -430,10 +425,8 @@ export function App() {
     if (isFinalCard) {
       if (dailyQuest.questId === 'hamlet') {
         // Let Step 10 (if crossed) + Celebration.mp4 play on top, then auto-fade to full-screen Quest Finished!
-        setMilestoneBanner('100% — Celebration! The Insect Village Festival awakens!');
         setAwaitingFinaleFade(true);
       } else {
-        setMilestoneBanner(null);
         setQuestPhase('victory');
       }
     }
@@ -522,7 +515,6 @@ export function App() {
             milestone={questMilestone}
             hitPulse={hitPulse}
             missPulse={missPulse}
-            milestoneBanner={extraMode ? 'Extra Training — Keep sharpening your Mandarin!' : milestoneBanner}
             remainingCards={activeQueue.length}
             hamletQueue={hamletQueue}
             hamletSettledBucket={hamletSettledBucket}
@@ -545,58 +537,45 @@ export function App() {
           {/* Warm scripture interlude while final Celebration.mp4 plays before fading to full-screen Quest Finished */}
           {questPhase === 'active' && awaitingFinaleFade && (
             <div
-              className="scripture-desk"
+              className="scripture-sheet"
               style={{
                 flex: 1,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '24px',
+                padding: '28px',
                 textAlign: 'center',
                 gap: '12px',
               }}
             >
-              <div
-                className="scripture-card"
+              <Sparkles size={26} color="#a86c0c" className="anim-aura" />
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: '21px', fontWeight: 700 }}>
+                All Cards Complete
+              </div>
+              <div style={{ fontSize: '14.5px', color: 'var(--ink-soft)', lineHeight: 1.55 }}>
+                Watch the Insect Village Festival come alive...
+              </div>
+              <button
+                onClick={() => {
+                  setHamletQueue([]);
+                  setAwaitingFinaleFade(false);
+                  setQuestPhase('victory');
+                }}
                 style={{
-                  width: '100%',
-                  padding: '26px 22px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '10px',
+                  marginTop: '6px',
+                  border: '1px solid rgba(110, 97, 80, 0.25)',
+                  background: 'rgba(255, 255, 255, 0.45)',
+                  color: 'var(--ink-soft)',
+                  borderRadius: '999px',
+                  padding: '8px 16px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
                 }}
               >
-                <Sparkles size={26} color="#9c660e" className="anim-aura" />
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 700 }}>
-                  All Scrolls Mastered!
-                </div>
-                <div style={{ fontSize: '14px', color: 'var(--ink-soft)', lineHeight: 1.5 }}>
-                  Watch the Insect Village Festival come alive...
-                </div>
-                <button
-                  onClick={() => {
-                    setHamletQueue([]);
-                    setAwaitingFinaleFade(false);
-                    setMilestoneBanner(null);
-                    setQuestPhase('victory');
-                  }}
-                  style={{
-                    marginTop: '6px',
-                    border: '1px solid rgba(118, 84, 38, 0.38)',
-                    background: 'rgba(255, 248, 228, 0.65)',
-                    color: 'var(--ink-soft)',
-                    borderRadius: '10px',
-                    padding: '7px 14px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Skip to Finale →
-                </button>
-              </div>
+                Skip to Finale →
+              </button>
             </div>
           )}
         </div>
