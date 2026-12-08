@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   phraseDirection: 'en-to-zh',
   showToneColors: true,
   sfxEnabled: true,
-  ambienceEnabled: false,
+  ambienceEnabled: true,
   ttsRate: 0.92,
   stageThresholds: {
     dusk: 1,

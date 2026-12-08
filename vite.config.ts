@@ -14,8 +14,7 @@ export default defineConfig(({ mode }) => {
         includeAssets: [
           'favicon.svg',
           'icons/*.png',
-          'art/*.png',
-          'art/*.webp',
+          'media/**/*.webp',
         ],
         manifest: {
           name: 'ShangHero — Forest Village Chinese Quest',
@@ -51,6 +50,19 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2,json}'],
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\.mp4$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'shanghero-video-cache-v1',
+                rangeRequests: true,
+                cacheableResponse: { statuses: [0, 200] },
+                expiration: {
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

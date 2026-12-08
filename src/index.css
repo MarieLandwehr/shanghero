@@ -6,20 +6,21 @@
   --forest-deep: #13211d;
   --forest-mid: #1d332c;
   --forest-moss: #2b4a3e;
-  --parchment: #f7f0df;
-  --parchment-deep: #ede1c6;
-  --ink: #24211b;
-  --ink-soft: #5c5344;
-  --gold: #d9a441;
-  --gold-bright: #f6ce6b;
+  --walnut-desk: #191410;
+  --parchment: #f1e4c6;
+  --parchment-deep: #dfca9e;
+  --ink: #271e14;
+  --ink-soft: #5f4e39;
+  --gold: #c99438;
+  --gold-bright: #f4cb68;
   --teal-magic: #6ed6b8;
 
-  /* Storybook-harmonized 4-tone colors */
-  --tone-1: #b84437; /* Warm cinnabar coral */
-  --tone-2: #b87c14; /* Warm honey gold */
-  --tone-3: #2a7852; /* Deep forest sage */
-  --tone-4: #2d5c8f; /* Twilight sapphire */
-  --tone-5: #6c675d; /* Soft slate */
+  /* Storybook-harmonized 4-tone colors for aged scripture paper */
+  --tone-1: #9e3226; /* Antique cinnabar seal red */
+  --tone-2: #9c660e; /* Burnished ochre gold */
+  --tone-3: #226644; /* Deep botanical emerald */
+  --tone-4: #244c7a; /* Indigo ink */
+  --tone-5: #665b4c; /* Aged sepia */
 }
 
 * {
@@ -51,7 +52,7 @@ body,
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.72);
 }
 
 /* Tone color utility classes */
@@ -62,34 +63,75 @@ body,
 .tone-5 { color: var(--tone-5); }
 .tone-off { color: var(--ink); }
 
-/* Storybook parchment surface */
-.parchment-card {
-  background: linear-gradient(175deg, #fbf6e9 0%, #f4ead2 100%);
+/* Dark walnut leather desk surface under the flashcard deck */
+.scripture-desk {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(72, 54, 34, 0.35) 0%, rgba(19, 15, 11, 0.96) 78%),
+    linear-gradient(180deg, #1d1813 0%, #14100c 100%);
+}
+
+/* Authentic aged scripture / illuminated manuscript parchment card */
+.scripture-card {
+  position: relative;
   color: var(--ink);
-  border: 1.5px solid rgba(168, 134, 72, 0.45);
-  border-radius: 22px;
+  border-radius: 14px;
+  background-color: #efe1c0;
+  background-image:
+    /* Subtle organic tea-stained aged edges & warm center glow */
+    radial-gradient(ellipse at 50% 42%, rgba(255, 248, 228, 0.72) 0%, rgba(232, 211, 168, 0.35) 62%, rgba(164, 126, 72, 0.34) 100%),
+    /* Faint horizontal manuscript ruling lines */
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 29px,
+      rgba(128, 96, 52, 0.055) 29px,
+      rgba(128, 96, 52, 0.055) 30px
+    ),
+    /* Procedural SVG fibrous vellum grain (works 100% offline!) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.48 0 0 0 0 0.36 0 0 0 0 0.20 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  border: 1.5px solid #9c7944;
   box-shadow:
-    0 12px 32px rgba(9, 17, 14, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    0 14px 34px rgba(5, 8, 6, 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 0 38px rgba(124, 86, 38, 0.24),
+    inset 0 0 0 4px rgba(246, 234, 204, 0.45),
+    inset 0 0 0 5px rgba(124, 92, 46, 0.34);
+}
+
+/* Keep parchment-card alias for modals/popovers */
+.parchment-card {
+  position: relative;
+  color: var(--ink);
+  border-radius: 16px;
+  background-color: #efe1c0;
+  background-image:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 248, 228, 0.72) 0%, rgba(232, 211, 168, 0.38) 66%, rgba(164, 126, 72, 0.32) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.48 0 0 0 0 0.36 0 0 0 0 0.20 0 0 0 0.15 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  border: 1.5px solid #9c7944;
+  box-shadow:
+    0 16px 38px rgba(4, 7, 5, 0.68),
+    inset 0 0 34px rgba(124, 86, 38, 0.22),
+    inset 0 0 0 4px rgba(246, 234, 204, 0.4),
+    inset 0 0 0 5px rgba(124, 92, 46, 0.28);
 }
 
 .glass-pill {
-  background: rgba(19, 33, 29, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(235, 212, 152, 0.25);
+  background: rgba(16, 26, 22, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(235, 212, 152, 0.28);
   color: #f6efde;
 }
 
 .btn-hero {
-  background: linear-gradient(135deg, #e5b752 0%, #c88d2c 100%);
-  color: #1c160c;
+  background: linear-gradient(135deg, #e7bc5c 0%, #c48829 100%);
+  color: #1c1409;
   font-weight: 800;
-  border: 1px solid rgba(255, 240, 195, 0.65);
-  border-radius: 16px;
+  border: 1px solid rgba(255, 240, 195, 0.72);
+  border-radius: 14px;
   box-shadow:
-    0 8px 24px rgba(217, 164, 65, 0.35),
-    inset 0 1px 0 rgba(255, 250, 230, 0.75);
+    0 8px 24px rgba(196, 136, 41, 0.38),
+    inset 0 1px 0 rgba(255, 250, 230, 0.78);
   cursor: pointer;
   transition: transform 0.14s ease, filter 0.14s ease;
 }
@@ -117,34 +159,18 @@ body,
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: rgba(180, 152, 96, 0.35) transparent;
+  scrollbar-color: rgba(156, 121, 68, 0.4) transparent;
 }
 
-/* Keyframe living animations for village & quests */
-@keyframes swaySlow {
-  0%, 100% { transform: rotate(-1.6deg); }
-  50% { transform: rotate(1.8deg); }
-}
-
+/* Keyframe living animations */
 @keyframes floatGentle {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-6px); }
 }
 
-@keyframes bobWalk {
-  0%, 100% { transform: translateY(0px) rotate(-1deg); }
-  50% { transform: translateY(-3px) rotate(1.5deg); }
-}
-
 @keyframes pulseAura {
   0%, 100% { opacity: 0.55; transform: scale(0.97); }
   50% { opacity: 0.95; transform: scale(1.06); }
-}
-
-@keyframes smokeRise {
-  0% { opacity: 0; transform: translate(0, 4px) scale(0.6); }
-  30% { opacity: 0.65; }
-  100% { opacity: 0; transform: translate(12px, -38px) scale(1.65); }
 }
 
 @keyframes lanternSway {
@@ -171,14 +197,12 @@ body,
   100% { opacity: 0; transform: translateY(-140px) translateX(14px) scale(1.05); }
 }
 
-.anim-sway { animation: swaySlow 5.5s ease-in-out infinite; transform-origin: bottom center; }
 .anim-float { animation: floatGentle 4.2s ease-in-out infinite; }
-.anim-walk { animation: bobWalk 1.3s ease-in-out infinite; }
 .anim-aura { animation: pulseAura 3.4s ease-in-out infinite; transform-origin: center; }
 .anim-lantern { animation: lanternSway 3.8s ease-in-out infinite; transform-origin: top center; }
 .anim-shake { animation: shakeLight 0.35s ease; }
 
-/* Grade button row */
+/* Tactile manuscript grade buttons */
 .grade-btn {
   display: flex;
   flex-direction: column;
@@ -186,9 +210,9 @@ body,
   justify-content: center;
   gap: 2px;
   padding: 10px 4px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1.5px solid transparent;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.12s ease;
 }
@@ -198,25 +222,25 @@ body,
 }
 
 .grade-again {
-  background: rgba(184, 68, 55, 0.18);
-  border-color: rgba(218, 98, 84, 0.48);
-  color: #ffd0c9;
+  background: linear-gradient(180deg, rgba(164, 52, 42, 0.32), rgba(124, 34, 28, 0.42));
+  border-color: rgba(218, 108, 94, 0.52);
+  color: #ffd6cf;
 }
 
 .grade-hard {
-  background: rgba(196, 132, 34, 0.2);
-  border-color: rgba(232, 169, 64, 0.48);
-  color: #ffe7b8;
+  background: linear-gradient(180deg, rgba(176, 118, 28, 0.32), rgba(132, 84, 18, 0.42));
+  border-color: rgba(232, 174, 72, 0.52);
+  color: #ffe9be;
 }
 
 .grade-good {
-  background: rgba(45, 134, 92, 0.24);
-  border-color: rgba(94, 206, 152, 0.55);
-  color: #c8f7df;
+  background: linear-gradient(180deg, rgba(38, 118, 78, 0.36), rgba(26, 86, 56, 0.46));
+  border-color: rgba(102, 208, 154, 0.58);
+  color: #cff8e2;
 }
 
 .grade-easy {
-  background: rgba(58, 126, 178, 0.24);
-  border-color: rgba(118, 184, 236, 0.52);
-  color: #cde8ff;
+  background: linear-gradient(180deg, rgba(46, 106, 156, 0.34), rgba(32, 78, 118, 0.44));
+  border-color: rgba(124, 186, 238, 0.55);
+  color: #d2eaff;
 }

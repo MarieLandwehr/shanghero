@@ -8,6 +8,8 @@ import {
   Sparkles,
   Swords,
   Compass,
+  BookOpen,
+  Sliders,
   Shuffle,
 } from 'lucide-react';
 import type {
@@ -16,6 +18,7 @@ import type {
   QuestId,
   ReviewRecord,
   StudyGrade,
+  VillageStage,
   VocabCard,
   WordCard,
 } from './types/shanghero';
@@ -31,11 +34,30 @@ import {
 } from './engine/fsrsEngine';
 import { QUEST_ORDER, QUESTS } from './data/quests';
 import { audioEngine } from './engine/audioEngine';
+import { ALL_OFFLINE_VIDEOS, prewarmOfflineVideos } from './engine/offlineMediaCache';
 import { getVillageStageInfo, VillageScene } from './components/VillageScene';
-import { QuestScene, type QuestVisualPhase } from './components/QuestScene';
+import {
+  QuestScene,
+  type HamletClipId,
+  type QuestVisualPhase,
+} from './components/QuestScene';
 import { FlashcardView } from './components/FlashcardView';
 import { LibraryView } from './components/LibraryView';
-import { BottomNav, type NavTab } from './components/BottomNav';
+
+type ScreenView = 'village' | 'library' | 'settings';
+
+function bucketToHamletClip(bucket: number): HamletClipId | null {
+  // bucket 1 (10%) -> step-2, bucket 2 (20%) -> step-3, ..., bucket 9 (90%) -> step-10
+  if (bucket < 1 || bucket > 9) return null;
+  return `step-${bucket + 1}` as HamletClipId;
+}
+
+function hamletClipToSettledBucket(clip: HamletClipId): number {
+  if (clip === 'opening') return 0;
+  if (clip === 'celebration') return 10;
+  const stepNum = Number(clip.replace('step-', ''));
+  return Math.max(0, stepNum - 1);
+}
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -44,16 +66,26 @@ export function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [dailyQuest, setDailyQuest] = useState<DailyQuestState | null>(null);
 
-  const [tab, setTab] = useState<NavTab>('village');
+  const [screen, setScreen] = useState<ScreenView>('village');
   const [inQuestView, setInQuestView] = useState(false);
   const [questPhase, setQuestPhase] = useState<QuestVisualPhase>('active');
   const [extraMode, setExtraMode] = useState(false);
   const [extraQueueIds, setExtraQueueIds] = useState<string[]>([]);
 
+  // Quest 2 (Insect Village Festival) multi-step sequential video queue
+  const [hamletQueue, setHamletQueue] = useState<HamletClipId[]>([]);
+  const [hamletSettledBucket, setHamletSettledBucket] = useState(0);
+  const [awaitingFinaleFade, setAwaitingFinaleFade] = useState(false);
+
   const [hitPulse, setHitPulse] = useState(0);
   const [missPulse, setMissPulse] = useState(0);
   const [milestoneBanner, setMilestoneBanner] = useState<string | null>(null);
   const [celebratingHome, setCelebratingHome] = useState(false);
+  const [previewStage, setPreviewStage] = useState<VillageStage | null>(null);
+  const [offlineCacheStatus, setOfflineCacheStatus] = useState({
+    cached: 0,
+    total: ALL_OFFLINE_VIDEOS.length,
+  });
 
   const loadAllState = useCallback(async () => {
     await initializeDatabase();
@@ -74,7 +106,6 @@ export function App() {
       quest = createDailyQuestState(today, combinedQueueIds, activeSettings.lastQuestId);
       await db.dailyQuests.put(quest);
     } else {
-      // Remove any deleted cards from saved active queue
       const cleanedQueue = quest.activeQueueIds.filter((id) => validCardIds.has(id));
       if (cleanedQueue.length !== quest.activeQueueIds.length) {
         quest = {
@@ -91,12 +122,26 @@ export function App() {
     setReviews(allReviews);
     setSettings(activeSettings);
     setDailyQuest(quest);
+    setHamletSettledBucket(Math.min(9, quest.milestoneReached));
     setLoading(false);
   }, []);
 
   useEffect(() => {
     loadAllState();
+    // Quietly pre-cache all village & quest MP4s into Cache Storage for 100% offline Pixel play
+    prewarmOfflineVideos((cached, total) => {
+      setOfflineCacheStatus({ cached, total });
+    });
   }, [loadAllState]);
+
+  // Unlock seamless Web Audio soundscape on the user's very first interaction
+  useEffect(() => {
+    const onFirstTouch = () => {
+      audioEngine.unlock();
+    };
+    window.addEventListener('pointerdown', onFirstTouch, { once: true });
+    return () => window.removeEventListener('pointerdown', onFirstTouch);
+  }, []);
 
   // Keep audio engine synced with settings
   useEffect(() => {
@@ -107,15 +152,16 @@ export function App() {
     });
   }, [settings.sfxEnabled, settings.ambienceEnabled, settings.ttsRate]);
 
-  // Automatic smooth morph after full-screen Arrival Cinematic (~2.9s)
+  // Fallback timer for non-video quests' Arrival Cinematic (~2.9s)
   useEffect(() => {
     if (!inQuestView || questPhase !== 'arrival') return;
+    if (dailyQuest?.questId === 'hamlet') return; // Video onEnded drives arrival for Quest 2!
     const timer = window.setTimeout(() => {
-      finishArrivalIntro();
+      handleArrivalEnded();
     }, 2900);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inQuestView, questPhase]);
+  }, [inQuestView, questPhase, dailyQuest?.questId]);
 
   const cardMap = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
   const reviewMap = useMemo(() => new Map(reviews.map((r) => [r.cardId, r])), [reviews]);
@@ -125,8 +171,24 @@ export function App() {
   );
 
   const remainingDueCount = dailyQuest?.activeQueueIds.length ?? 0;
-  const villageStage = computeVillageStage(remainingDueCount, settings);
+  const computedStage = computeVillageStage(remainingDueCount, settings);
+  const villageStage: VillageStage = previewStage ?? computedStage;
   const stageInfo = getVillageStageInfo(villageStage);
+
+  // Sync cohesive soundscape mood seamlessly to current screen & stage
+  useEffect(() => {
+    if (inQuestView) {
+      if (questPhase === 'victory' || awaitingFinaleFade) {
+        audioEngine.setSoundscapeMood('celebration');
+      } else {
+        audioEngine.setSoundscapeMood('quest');
+      }
+    } else if (celebratingHome && villageStage === 0) {
+      audioEngine.setSoundscapeMood('celebration');
+    } else {
+      audioEngine.setSoundscapeMood(`village-${villageStage}` as const);
+    }
+  }, [inQuestView, questPhase, awaitingFinaleFade, celebratingHome, villageStage]);
 
   const updateSettings = async (patch: Partial<AppSettings>) => {
     const next: AppSettings = { ...settings, ...patch, id: 'main' };
@@ -134,23 +196,36 @@ export function App() {
     await db.settings.put(next);
   };
 
-  const finishArrivalIntro = async () => {
+  const handleArrivalEnded = async () => {
     if (dailyQuest && !dailyQuest.introSeen) {
       const updated = { ...dailyQuest, introSeen: true };
       setDailyQuest(updated);
       await db.dailyQuests.put(updated);
     }
     setQuestPhase('active');
+    // For Quest 2 (Insect Village Festival), start the top screen with "Opening, nibbled village.mp4"
+    if (dailyQuest?.questId === 'hamlet' && dailyQuest.completedCount === 0) {
+      setHamletSettledBucket(0);
+      setHamletQueue(['opening']);
+    }
   };
 
   const handleBeginOrContinueQuest = () => {
+    audioEngine.unlock();
     if (!dailyQuest || dailyQuest.activeQueueIds.length === 0) return;
     setExtraMode(false);
+    setAwaitingFinaleFade(false);
     setInQuestView(true);
+
     if (!dailyQuest.introSeen) {
+      setHamletQueue([]);
+      setHamletSettledBucket(0);
       setQuestPhase('arrival');
       audioEngine.playQuestArrival();
     } else {
+      // Mid-day resume: jump straight to exact paused frame!
+      setHamletQueue([]);
+      setHamletSettledBucket(Math.min(9, dailyQuest.milestoneReached));
       setQuestPhase('active');
     }
   };
@@ -169,7 +244,7 @@ export function App() {
   };
 
   const handleStartExtraTraining = () => {
-    // Pull 5 unseen cards (or lowest-stability cards if all seen) without disturbing sunny sanctuary!
+    audioEngine.unlock();
     const unseen = cards.filter((c) => !reviewMap.has(c.id));
     const pool = unseen.length > 0 ? unseen : cards;
     const picked = shuffleArray(pool)
@@ -178,8 +253,29 @@ export function App() {
     if (picked.length === 0) return;
     setExtraQueueIds(picked);
     setExtraMode(true);
+    setAwaitingFinaleFade(false);
+    setHamletQueue([]);
+    setHamletSettledBucket(9);
     setQuestPhase('active');
     setInQuestView(true);
+  };
+
+  const handleHamletClipEnded = (finishedClip: HamletClipId) => {
+    const settled = hamletClipToSettledBucket(finishedClip);
+    if (finishedClip !== 'celebration') {
+      setHamletSettledBucket(Math.min(9, settled));
+    }
+
+    setHamletQueue((prev) => {
+      const rest = prev.slice(1);
+      // Once the final Celebration.mp4 clip finishes at 100%, fade cleanly to full-screen Quest Finished!
+      if (finishedClip === 'celebration' && rest.length === 0) {
+        setAwaitingFinaleFade(false);
+        setMilestoneBanner(null);
+        setQuestPhase('victory');
+      }
+      return rest;
+    });
   };
 
   const activeQueue = extraMode ? extraQueueIds : dailyQuest?.activeQueueIds ?? [];
@@ -196,7 +292,7 @@ export function App() {
   );
 
   const handleGrade = async (grade: StudyGrade) => {
-    if (!currentCard || !dailyQuest) return;
+    if (!currentCard || !dailyQuest || awaitingFinaleFade) return;
 
     const { updatedRecord, requeueInSession } = scheduleReview(
       currentCard.id,
@@ -212,7 +308,7 @@ export function App() {
       return next;
     });
 
-    // Extra Training mode (post-victory bonus practice)
+    // Extra Training mode
     if (extraMode) {
       const rest = extraQueueIds.slice(1);
       if (requeueInSession) {
@@ -248,7 +344,6 @@ export function App() {
       audioEngine.playAgainMiss();
       setMissPulse((p) => p + 1);
       missedSet.add(currentCard.id);
-      // Re-insert 3–4 cards later (or at end if fewer cards remain)
       const insertAt = Math.min(rest.length, 3);
       rest.splice(insertAt, 0, currentCard.id);
 
@@ -262,15 +357,36 @@ export function App() {
       return;
     }
 
-    // Passing grade! Advance quest progress & check 10% milestones!
+    // Passing grade! Compute exact crossed 10% buckets (supports <10 cards & approximations like 48.6% -> 51.3%)
     missedSet.delete(currentCard.id);
+    const prevBucket = dailyQuest.milestoneReached;
     const nextCompleted = dailyQuest.completedCount + 1;
     const totalTarget = Math.max(dailyQuest.totalTarget, nextCompleted + rest.length);
     const isFinalCard = rest.length === 0;
-    const pct = isFinalCard ? 100 : (nextCompleted / totalTarget) * 100;
-    const nextMilestone = isFinalCard ? 10 : Math.min(9, Math.floor(pct / 10));
+    const newPct = isFinalCard ? 100 : (nextCompleted / totalTarget) * 100;
+    const newBucket = isFinalCard ? 10 : Math.min(9, Math.floor(newPct / 10));
 
     setHitPulse((p) => p + 1);
+
+    // Queue all newly crossed Hamlet video clips sequentially (e.g. 5 cards: 0%->20% queues step-2 then step-3!)
+    const newlyQueuedClips: HamletClipId[] = [];
+    if (dailyQuest.questId === 'hamlet') {
+      const upperStepBucket = Math.min(9, newBucket);
+      for (let b = prevBucket + 1; b <= upperStepBucket; b++) {
+        const clip = bucketToHamletClip(b);
+        if (clip) newlyQueuedClips.push(clip);
+      }
+      if (isFinalCard) {
+        newlyQueuedClips.push('celebration');
+      }
+      if (newlyQueuedClips.length > 0) {
+        setHamletQueue((prev) => {
+          // If 'opening' was still playing when user already passed 10%, jump cleanly to the new restoration steps!
+          const cleaned = prev.filter((c) => c !== 'opening');
+          return [...cleaned, ...newlyQueuedClips];
+        });
+      }
+    }
 
     if (isFinalCard) {
       audioEngine.playVictoryFanfare();
@@ -289,10 +405,10 @@ export function App() {
         lastCompletedDate: today,
         totalQuestsCompleted: settings.totalQuestsCompleted + 1,
       });
-    } else if (nextMilestone > dailyQuest.milestoneReached) {
+    } else if (newBucket > prevBucket) {
       audioEngine.playMilestone();
-      const beatText = QUESTS[dailyQuest.questId].milestones[nextMilestone - 1];
-      setMilestoneBanner(`${nextMilestone * 10}% — ${beatText}`);
+      const beatText = QUESTS[dailyQuest.questId].milestones[Math.min(9, newBucket - 1)];
+      setMilestoneBanner(`${newBucket * 10}% — ${beatText}`);
       window.setTimeout(() => setMilestoneBanner(null), 3400);
     } else {
       audioEngine.playPassHit();
@@ -302,7 +418,7 @@ export function App() {
       ...dailyQuest,
       completedCount: nextCompleted,
       totalTarget,
-      milestoneReached: Math.max(dailyQuest.milestoneReached, nextMilestone),
+      milestoneReached: Math.max(dailyQuest.milestoneReached, newBucket),
       activeQueueIds: rest,
       missedInRoundIds: Array.from(missedSet),
       victoryAchieved: isFinalCard,
@@ -312,8 +428,14 @@ export function App() {
     await db.dailyQuests.put(updatedQuest);
 
     if (isFinalCard) {
-      setMilestoneBanner(null);
-      setQuestPhase('victory');
+      if (dailyQuest.questId === 'hamlet') {
+        // Let Step 10 (if crossed) + Celebration.mp4 play on top, then auto-fade to full-screen Quest Finished!
+        setMilestoneBanner('100% — Celebration! The Insect Village Festival awakens!');
+        setAwaitingFinaleFade(true);
+      } else {
+        setMilestoneBanner(null);
+        setQuestPhase('victory');
+      }
     }
   };
 
@@ -324,8 +446,11 @@ export function App() {
       await db.dailyQuests.put(updated);
     }
     setInQuestView(false);
+    setAwaitingFinaleFade(false);
+    setHamletQueue([]);
+    setPreviewStage(null);
     setCelebratingHome(true);
-    setTab('village');
+    setScreen('village');
   };
 
   if (loading || !dailyQuest) {
@@ -360,15 +485,16 @@ export function App() {
   return (
     <div className="app-shell">
       {/* =========================================================
-          QUEST ARENA VIEW (Arrival Cinematic -> Split -> Victory)
+          QUEST ARENA VIEW (Arrival Video -> Split Screen -> Victory Video)
          ========================================================= */}
       {inQuestView ? (
         <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {questPhase === 'active' && (
+          {questPhase === 'active' && !awaitingFinaleFade && (
             <button
               onClick={() => {
                 setInQuestView(false);
                 setExtraMode(false);
+                setHamletQueue([]);
               }}
               className="glass-pill"
               aria-label="Back to Village"
@@ -398,11 +524,14 @@ export function App() {
             missPulse={missPulse}
             milestoneBanner={extraMode ? 'Extra Training — Keep sharpening your Mandarin!' : milestoneBanner}
             remainingCards={activeQueue.length}
-            onSkipArrival={finishArrivalIntro}
+            hamletQueue={hamletQueue}
+            hamletSettledBucket={hamletSettledBucket}
+            onHamletClipEnded={handleHamletClipEnded}
+            onArrivalEnded={handleArrivalEnded}
             onContinueFromVictory={handleReturnToCelebration}
           />
 
-          {questPhase === 'active' && currentCard && (
+          {questPhase === 'active' && currentCard && !awaitingFinaleFade && (
             <FlashcardView
               card={currentCard}
               allWordCards={allWordCards}
@@ -412,13 +541,71 @@ export function App() {
               onGrade={handleGrade}
             />
           )}
+
+          {/* Warm scripture interlude while final Celebration.mp4 plays before fading to full-screen Quest Finished */}
+          {questPhase === 'active' && awaitingFinaleFade && (
+            <div
+              className="scripture-desk"
+              style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '24px',
+                textAlign: 'center',
+                gap: '12px',
+              }}
+            >
+              <div
+                className="scripture-card"
+                style={{
+                  width: '100%',
+                  padding: '26px 22px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '10px',
+                }}
+              >
+                <Sparkles size={26} color="#9c660e" className="anim-aura" />
+                <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 700 }}>
+                  All Scrolls Mastered!
+                </div>
+                <div style={{ fontSize: '14px', color: 'var(--ink-soft)', lineHeight: 1.5 }}>
+                  Watch the Insect Village Festival come alive...
+                </div>
+                <button
+                  onClick={() => {
+                    setHamletQueue([]);
+                    setAwaitingFinaleFade(false);
+                    setMilestoneBanner(null);
+                    setQuestPhase('victory');
+                  }}
+                  style={{
+                    marginTop: '6px',
+                    border: '1px solid rgba(118, 84, 38, 0.38)',
+                    background: 'rgba(255, 248, 228, 0.65)',
+                    color: 'var(--ink-soft)',
+                    borderRadius: '10px',
+                    padding: '7px 14px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Skip to Finale →
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* =========================================================
-           MAIN TABBED APP (Village / Library / Settings)
+           MAIN VILLAGE HOME (NO BOTTOM MENU BAR!) / LIBRARY / SETTINGS
            ========================================================= */
         <>
-          {tab === 'village' && (
+          {screen === 'village' && (
             <div
               style={{
                 position: 'relative',
@@ -427,7 +614,7 @@ export function App() {
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                padding: '14px 14px 86px',
+                padding: '14px 14px 20px',
               }}
             >
               <VillageScene
@@ -436,7 +623,7 @@ export function App() {
                 dueCount={remainingDueCount}
               />
 
-              {/* Top Village Header HUD */}
+              {/* Compact Top Header HUD (Library & Settings live cleanly up top—no bottom bar!) */}
               <header
                 style={{
                   position: 'relative',
@@ -444,14 +631,14 @@ export function App() {
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'space-between',
-                  gap: '10px',
+                  gap: '8px',
                 }}
               >
                 <div
                   className="glass-pill"
                   style={{
-                    padding: '9px 13px',
-                    borderRadius: '16px',
+                    padding: '8px 13px',
+                    borderRadius: '15px',
                   }}
                 >
                   <div
@@ -465,8 +652,9 @@ export function App() {
                   >
                     ShangHero
                   </div>
-                  <div style={{ fontSize: '11.5px', opacity: 0.86, marginTop: '2px' }}>
+                  <div style={{ fontSize: '11px', opacity: 0.88, marginTop: '2px' }}>
                     {stageInfo.label}
+                    {previewStage !== null ? ' (Preview)' : ''}
                   </div>
                 </div>
 
@@ -474,74 +662,83 @@ export function App() {
                   <div
                     className="glass-pill"
                     style={{
-                      padding: '7px 11px',
-                      borderRadius: '14px',
+                      padding: '7px 10px',
+                      borderRadius: '13px',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
-                      fontSize: '13px',
+                      fontSize: '12.5px',
                       fontWeight: 800,
                       color: '#ffd87a',
                     }}
                   >
-                    <Flame size={15} color="#ffad4d" /> {settings.streakDays}
+                    <Flame size={14} color="#ffad4d" /> {settings.streakDays}
                   </div>
 
                   <button
                     className="glass-pill"
                     onClick={() => updateSettings({ sfxEnabled: !settings.sfxEnabled })}
                     aria-label="Toggle sound effects"
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '13px',
-                      display: 'grid',
-                      placeItems: 'center',
-                      cursor: 'pointer',
-                    }}
+                    style={iconBtnStyle}
                   >
-                    {settings.sfxEnabled ? <Volume2 size={16} /> : <VolumeX size={16} opacity={0.55} />}
+                    {settings.sfxEnabled ? <Volume2 size={15} /> : <VolumeX size={15} opacity={0.55} />}
                   </button>
 
                   <button
                     className="glass-pill"
-                    onClick={() => updateSettings({ ambienceEnabled: !settings.ambienceEnabled })}
+                    onClick={() => {
+                      audioEngine.unlock();
+                      updateSettings({ ambienceEnabled: !settings.ambienceEnabled });
+                    }}
                     aria-label="Toggle forest ambience"
                     style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '13px',
-                      display: 'grid',
-                      placeItems: 'center',
-                      cursor: 'pointer',
+                      ...iconBtnStyle,
                       borderColor: settings.ambienceEnabled
-                        ? 'rgba(110, 214, 184, 0.7)'
+                        ? 'rgba(110, 214, 184, 0.72)'
                         : undefined,
                     }}
                   >
                     <Wind
-                      size={16}
+                      size={15}
                       color={settings.ambienceEnabled ? '#7be0c3' : '#f4eedf'}
                       opacity={settings.ambienceEnabled ? 1 : 0.55}
                     />
                   </button>
+
+                  <button
+                    className="glass-pill"
+                    onClick={() => setScreen('library')}
+                    aria-label="Open Spellbook Library"
+                    style={iconBtnStyle}
+                  >
+                    <BookOpen size={15} />
+                  </button>
+
+                  <button
+                    className="glass-pill"
+                    onClick={() => setScreen('settings')}
+                    aria-label="Open Settings"
+                    style={iconBtnStyle}
+                  >
+                    <Sliders size={15} />
+                  </button>
                 </div>
               </header>
 
-              {/* Bottom Storybook Quest Banner */}
+              {/* Clean Floating Quest Banner at the bottom of the full-bleed village video */}
               <div
                 className="glass-pill"
                 style={{
                   position: 'relative',
                   zIndex: 10,
-                  padding: '16px',
-                  borderRadius: '22px',
+                  padding: '15px 16px',
+                  borderRadius: '20px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '11px',
+                  gap: '10px',
                 }}
               >
-                <div style={{ fontSize: '12.5px', color: 'rgba(247, 238, 216, 0.86)', lineHeight: 1.4 }}>
+                <div style={{ fontSize: '12.5px', color: 'rgba(247, 238, 216, 0.88)', lineHeight: 1.4 }}>
                   {villageStage === 0 && dailyQuest.completedCount > 0
                     ? questDef.celebrationNote
                     : stageInfo.moodLine}
@@ -587,7 +784,7 @@ export function App() {
                         onClick={handleCycleQuestScenario}
                         title="Switch quest scenario"
                         style={{
-                          padding: '7px 9px',
+                          padding: '6px 9px',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
@@ -595,19 +792,18 @@ export function App() {
                           fontWeight: 700,
                         }}
                       >
-                        <Shuffle size={13} /> Swap
+                        <Shuffle size={12} /> Swap
                       </button>
                     </div>
 
-                    {/* Progress preview if user paused mid-day */}
                     {dailyQuest.completedCount > 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div
                           style={{
                             flex: 1,
-                            height: '6px',
+                            height: '5px',
                             borderRadius: '999px',
-                            background: 'rgba(255,255,255,0.14)',
+                            background: 'rgba(255,255,255,0.16)',
                             overflow: 'hidden',
                           }}
                         >
@@ -641,11 +837,10 @@ export function App() {
                       <Swords size={18} />
                       {dailyQuest.completedCount > 0
                         ? `Continue Quest (${remainingDueCount} cards left)`
-                        : `Begin Quest (${remainingDueCount} cards)`}
+                        : `Accept Quest (${remainingDueCount} cards)`}
                     </button>
                   </>
                 ) : (
-                  /* Stage 0: Sunlit Sanctuary Complete! */
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <div
                       style={{
@@ -658,7 +853,7 @@ export function App() {
                         fontWeight: 700,
                       }}
                     >
-                      <Sparkles size={18} /> All Daily Cards Conquered!
+                      <Sparkles size={18} /> All Daily Scrolls Conquered!
                     </div>
 
                     <button
@@ -686,22 +881,34 @@ export function App() {
             </div>
           )}
 
-          {tab !== 'village' && (
+          {screen !== 'village' && (
             <LibraryView
-              mode={tab}
+              mode={screen}
               cards={cards}
               reviews={reviews}
               settings={settings}
+              offlineCacheStatus={offlineCacheStatus}
+              previewStage={previewStage}
+              onSetPreviewStage={setPreviewStage}
+              onUpdateCacheStatus={setOfflineCacheStatus}
               onUpdateSettings={updateSettings}
               onRefresh={loadAllState}
+              onBack={() => setScreen('village')}
             />
           )}
-
-          <BottomNav active={tab} onChange={setTab} />
         </>
       )}
     </div>
   );
 }
+
+const iconBtnStyle: React.CSSProperties = {
+  width: '35px',
+  height: '35px',
+  borderRadius: '12px',
+  display: 'grid',
+  placeItems: 'center',
+  cursor: 'pointer',
+};
 
 export default App;

@@ -10,6 +10,7 @@ export interface QuestDefinition {
   victoryTitle: string;
   victoryLine: string;
   celebrationNote: string;
+  hasCustomVideoPack?: boolean;
   /** 10 distinct visual/narrative milestone beats triggered at 10%, 20%, ..., 100% */
   milestones: [
     string,
@@ -26,6 +27,30 @@ export interface QuestDefinition {
 }
 
 export const QUESTS: Record<QuestId, QuestDefinition> = {
+  hamlet: {
+    id: 'hamlet',
+    title: 'Insect Village Festival',
+    subtitle: 'Hedgehog-Nibbled Hamlet',
+    badge: 'INSECT VILLAGE',
+    accentColor: '#f4b860',
+    hasCustomVideoPack: true,
+    arrivalLine: 'The Mighty Hedgehogs nibbled the neighboring village right before the festival!',
+    victoryTitle: 'Insect Village Festival Restored!',
+    victoryLine: 'Every bridge, cottage, and garland shines again as the festival bursts into life.',
+    celebrationNote: 'The forest valley glows as neighbors celebrate the restored Insect Village Festival!',
+    milestones: [
+      'First restoration wave sweeps across the nibbled village!',
+      'Timber structures mend as the village comes back to life!',
+      'Another corner of the hamlet blooms back into shape!',
+      'Cozy craftsmanship restores the festival heart!',
+      'Halfway restored — golden warmth fills the meadow!',
+      'Festive details and lanterns shimmer back into place!',
+      'The neighboring village sparkles with renewed charm!',
+      'Almost ready — garlands and stalls gleam for the feast!',
+      'Final touches fall into place across the festival grounds!',
+      'CELEBRATION! The Insect Village Festival begins!',
+    ],
+  },
   foe: {
     id: 'foe',
     title: 'The Bramble Golem',
@@ -47,29 +72,6 @@ export const QUESTS: Record<QuestId, QuestDefinition> = {
       'Only a wisp of enchanted briar remains clinging on!',
       'One final surge — the spirit core glows bright gold!',
       'BANISHED! Golden light sweeps across the entire valley!',
-    ],
-  },
-  hamlet: {
-    id: 'hamlet',
-    title: 'Hedgehog-Nibbled Hamlet',
-    subtitle: 'Neighboring Village Rebuild',
-    badge: 'ACORN HOLLOW',
-    accentColor: '#f4b860',
-    arrivalLine: 'The Mighty Hedgehogs got carried away and nibbled the hamlet’s roofs and bridge!',
-    victoryTitle: 'Acorn Hollow Restored!',
-    victoryLine: 'The cozy hamlet gleams anew — and the sheepish hedgehogs brought wild berries to apologize.',
-    celebrationNote: 'Bakers ring the hearth bell as neighbors wave from freshly thatched cottages!',
-    milestones: [
-      'Playful hedgehogs scurry off the meadow path!',
-      'The mossy timber footbridge snaps cleanly back together!',
-      'Cottage oak walls rise warm and sturdy beside the brook!',
-      'Fresh golden thatched roofs pop into place!',
-      'The little woodland bakery chimney puffs sweet cinnamon smoke!',
-      'The wooden waterwheel turns smoothly in the stream!',
-      'Lantern posts flicker to life along the cobblestone lane!',
-      'Window flowerboxes burst with fairy-tale blooms!',
-      'Festive bunting flutters as villagers step back outside!',
-      'HAMLET RESTORED! Hedgehogs deliver a basket of berries!',
     ],
   },
   lantern: {
@@ -120,9 +122,11 @@ export const QUESTS: Record<QuestId, QuestDefinition> = {
   },
 };
 
-export const QUEST_ORDER: QuestId[] = ['foe', 'hamlet', 'lantern', 'festival'];
+export const QUEST_ORDER: QuestId[] = ['hamlet', 'foe', 'lantern', 'festival'];
 
 export function pickNextQuestId(lastQuestId?: QuestId): QuestId {
+  // Feature the custom-animated Insect Village Festival quest first on Day 1!
+  if (!lastQuestId) return 'hamlet';
   const candidates = QUEST_ORDER.filter((id) => id !== lastQuestId);
   return candidates[Math.floor(Math.random() * candidates.length)];
 }

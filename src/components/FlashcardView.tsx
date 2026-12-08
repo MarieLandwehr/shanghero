@@ -52,6 +52,44 @@ const TonePinyin: React.FC<{ pinyin: string; enabled: boolean; size?: number }> 
   );
 };
 
+/** Delicate engraved manuscript corner ornaments */
+const ScriptureCorners: React.FC = () => (
+  <>
+    {[
+      { top: 9, left: 9, rot: 0 },
+      { top: 9, right: 9, rot: 90 },
+      { bottom: 9, right: 9, rot: 180 },
+      { bottom: 9, left: 9, rot: 270 },
+    ].map((pos, idx) => (
+      <svg
+        key={idx}
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        style={{
+          position: 'absolute',
+          top: pos.top,
+          right: pos.right,
+          bottom: pos.bottom,
+          left: pos.left,
+          transform: `rotate(${pos.rot}deg)`,
+          pointerEvents: 'none',
+          opacity: 0.42,
+        }}
+      >
+        <path
+          d="M2,18 L2,4 Q2,2 4,2 L18,2 M6,14 L6,6 L14,6 M2,9 Q7,9 9,2"
+          fill="none"
+          stroke="#704f24"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        <circle cx="9.5" cy="9.5" r="1.4" fill="#8b622c" />
+      </svg>
+    ))}
+  </>
+);
+
 export const FlashcardView: React.FC<FlashcardViewProps> = ({
   card,
   allWordCards,
@@ -64,7 +102,6 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
   const [showHint, setShowHint] = useState(false);
   const [selectedChar, setSelectedChar] = useState<CharacterPart | null>(null);
 
-  // Reset local card UI state whenever card changes
   React.useEffect(() => {
     setFlipped(false);
     setShowHint(false);
@@ -83,7 +120,6 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
 
   const inspectCharacter = (char: string) => {
     if (!isChineseChar(char)) return;
-    // 1. Check current card's curated characters / breakdown
     if (card.type === 'word') {
       const match = card.characters.find((c) => c.char === char);
       if (match) {
@@ -110,21 +146,18 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
       }
     }
 
-    // 2. Check user's word library
     const fromLib = wordLibraryLookup.get(char);
     if (fromLib) {
       setSelectedChar(fromLib);
       return;
     }
 
-    // 3. Offline fallback dataset
     const fallback = CHARACTER_FALLBACKS[char];
     if (fallback) {
       setSelectedChar(fallback);
       return;
     }
 
-    // 4. Graceful minimal fallback
     setSelectedChar({
       char,
       pinyin: '',
@@ -135,18 +168,13 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
   const handleFlip = () => {
     audioEngine.playCardFlip();
     setFlipped(true);
-    // Speak Chinese automatically when revealing back for natural tone reinforcement
     const chineseText = card.type === 'word' ? card.hanzi : card.chinese;
     if (settings.sfxEnabled) {
       window.setTimeout(() => audioEngine.speakChinese(chineseText), 140);
     }
   };
 
-  const renderClickableHanzi = (
-    text: string,
-    pinyinString: string,
-    fontSize: number
-  ) => {
+  const renderClickableHanzi = (text: string, pinyinString: string, fontSize: number) => {
     const syllables = tokenizePinyin(pinyinString).filter((t) => t.isWord);
     let sylIdx = 0;
 
@@ -196,13 +224,12 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                 fontFamily: 'var(--font-zh)',
                 fontSize: `${fontSize}px`,
                 fontWeight: 700,
-                background: 'rgba(168, 134, 72, 0.11)',
-                border: '1px dashed rgba(168, 134, 72, 0.45)',
-                borderRadius: '12px',
+                background: 'rgba(130, 94, 42, 0.1)',
+                border: '1px dashed rgba(130, 94, 42, 0.44)',
+                borderRadius: '10px',
                 padding: '2px 8px',
                 cursor: 'pointer',
                 lineHeight: 1.25,
-                transition: 'transform 0.12s ease, background 0.12s ease',
               }}
             >
               {ch}
@@ -218,29 +245,53 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
 
   return (
     <div
+      className="scripture-desk"
       style={{
         flex: 1,
         minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
-        padding: '10px 14px 14px',
+        padding: '12px 14px 14px',
         gap: '10px',
       }}
     >
-      {/* Main Storybook Parchment Card */}
+      {/* Aged Scripture Manuscript Card */}
       <div
-        className="parchment-card scroll-area"
+        className="scripture-card scroll-area"
         style={{
           flex: 1,
           minHeight: 0,
-          padding: '16px 18px',
+          padding: '18px 20px',
           display: 'flex',
           flexDirection: 'column',
         }}
       >
+        <ScriptureCorners />
+
+        {/* Faint Antique Seal Watermark */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            fontFamily: 'var(--font-zh)',
+            fontSize: '128px',
+            fontWeight: 700,
+            color: 'rgba(116, 82, 38, 0.045)',
+            pointerEvents: 'none',
+            userSelect: 'none',
+          }}
+        >
+          尚
+        </div>
+
         {/* Top Meta Strip */}
         <div
           style={{
+            position: 'relative',
+            zIndex: 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -249,20 +300,19 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
         >
           <span
             style={{
+              fontFamily: 'var(--font-display)',
               fontSize: '10.5px',
-              fontWeight: 800,
-              letterSpacing: '0.09em',
+              fontWeight: 700,
+              letterSpacing: '0.1em',
               textTransform: 'uppercase',
-              padding: '3px 9px',
-              borderRadius: '999px',
-              background:
-                card.type === 'word'
-                  ? 'rgba(42, 120, 82, 0.14)'
-                  : 'rgba(45, 92, 143, 0.14)',
-              color: card.type === 'word' ? '#236443' : '#26507d',
+              padding: '3px 10px',
+              borderRadius: '6px',
+              border: '1px solid rgba(118, 84, 38, 0.35)',
+              background: 'rgba(130, 94, 42, 0.09)',
+              color: '#5a3f1c',
             }}
           >
-            {card.type === 'word' ? 'Character / Word' : 'Phrase'}
+            {card.type === 'word' ? 'Scroll · Character' : 'Scroll · Phrase'}
           </span>
 
           {missedEarlierInRound && (
@@ -274,9 +324,10 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                 fontSize: '11px',
                 fontWeight: 800,
                 padding: '3px 9px',
-                borderRadius: '999px',
-                background: 'rgba(184, 68, 55, 0.14)',
-                color: '#a3362a',
+                borderRadius: '6px',
+                background: 'rgba(158, 50, 38, 0.14)',
+                border: '1px solid rgba(158, 50, 38, 0.32)',
+                color: '#8c281e',
               }}
             >
               <RotateCcw size={11} /> Retry Round
@@ -288,6 +339,8 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
         {!flipped ? (
           <div
             style={{
+              position: 'relative',
+              zIndex: 1,
               flex: 1,
               display: 'flex',
               flexDirection: 'column',
@@ -307,6 +360,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                     fontWeight: 700,
                     color: 'var(--ink)',
                     lineHeight: 1.15,
+                    textShadow: '0 1px 0 rgba(255,250,235,0.7)',
                   }}
                 >
                   {card.hanzi}
@@ -336,18 +390,19 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               <>
                 <div
                   style={{
-                    fontSize: '12px',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '11.5px',
                     fontWeight: 700,
                     color: 'var(--ink-soft)',
                     textTransform: 'uppercase',
-                    letterSpacing: '0.07em',
+                    letterSpacing: '0.1em',
                   }}
                 >
                   Recall in Mandarin
                 </div>
                 <div
                   style={{
-                    fontSize: '25px',
+                    fontSize: '24px',
                     fontWeight: 800,
                     color: 'var(--ink)',
                     lineHeight: 1.32,
@@ -361,15 +416,15 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               </>
             )}
 
-            {/* Front Helper Controls (Pinyin Hint + Mandarin Audio) */}
+            {/* Front Helper Controls */}
             <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
               <button
                 onClick={() => setShowHint((v) => !v)}
                 style={{
-                  border: '1px solid rgba(138, 108, 56, 0.35)',
-                  background: 'rgba(255, 255, 255, 0.72)',
+                  border: '1px solid rgba(118, 84, 38, 0.38)',
+                  background: 'rgba(255, 248, 228, 0.65)',
                   color: 'var(--ink-soft)',
-                  borderRadius: '12px',
+                  borderRadius: '10px',
                   padding: '7px 12px',
                   fontSize: '12.5px',
                   fontWeight: 700,
@@ -387,10 +442,10 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                   <button
                     onClick={() => audioEngine.speakChinese(chinesePromptText, false)}
                     style={{
-                      border: '1px solid rgba(42, 120, 82, 0.3)',
-                      background: 'rgba(42, 120, 82, 0.1)',
-                      color: '#1e5c3d',
-                      borderRadius: '12px',
+                      border: '1px solid rgba(34, 102, 68, 0.34)',
+                      background: 'rgba(34, 102, 68, 0.1)',
+                      color: '#1b5336',
+                      borderRadius: '10px',
                       padding: '7px 12px',
                       fontSize: '12.5px',
                       fontWeight: 700,
@@ -406,10 +461,10 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
                     onClick={() => audioEngine.speakChinese(chinesePromptText, true)}
                     aria-label="Slow Mandarin audio"
                     style={{
-                      border: '1px solid rgba(42, 120, 82, 0.3)',
-                      background: 'rgba(42, 120, 82, 0.08)',
-                      color: '#1e5c3d',
-                      borderRadius: '12px',
+                      border: '1px solid rgba(34, 102, 68, 0.34)',
+                      background: 'rgba(34, 102, 68, 0.08)',
+                      color: '#1b5336',
+                      borderRadius: '10px',
                       padding: '7px 10px',
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -424,7 +479,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
           </div>
         ) : (
           /* BACK STATE */
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {card.type === 'word' ? (
               <WordBackContent
                 card={card}
@@ -444,14 +499,20 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Action Bar: Flip OR 4 FSRS Buttons */}
+      {/* Bottom Action Bar: Reveal OR 4 FSRS Buttons */}
       {!flipped ? (
         <button
           onClick={handleFlip}
           className="btn-hero"
-          style={{ width: '100%', padding: '15px', fontSize: '16px', letterSpacing: '0.02em' }}
+          style={{
+            width: '100%',
+            padding: '15px',
+            fontSize: '15.5px',
+            fontFamily: 'var(--font-display)',
+            letterSpacing: '0.06em',
+          }}
         >
-          Reveal Answer
+          Reveal Scripture
         </button>
       ) : (
         <div
@@ -475,7 +536,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
               className={`grade-btn ${b.cls}`}
             >
               <span style={{ fontSize: '13.5px' }}>{b.label}</span>
-              <span style={{ fontSize: '10.5px', opacity: 0.82 }}>{intervals[b.grade]}</span>
+              <span style={{ fontSize: '10.5px', opacity: 0.85 }}>{intervals[b.grade]}</span>
             </button>
           ))}
         </div>
@@ -499,13 +560,7 @@ const WordBackContent: React.FC<{
   <>
     <div style={{ textAlign: 'center' }}>
       {renderClickableHanzi(card.hanzi, card.pinyin, card.hanzi.length > 2 ? 36 : 46)}
-      <div
-        style={{
-          fontSize: '10.5px',
-          color: 'var(--ink-soft)',
-          marginTop: '4px',
-        }}
-      >
+      <div style={{ fontSize: '10.5px', color: 'var(--ink-soft)', marginTop: '4px' }}>
         Tap any character to inspect its components
       </div>
 
@@ -522,10 +577,10 @@ const WordBackContent: React.FC<{
         <button
           onClick={() => audioEngine.speakChinese(card.hanzi, false)}
           style={{
-            border: 'none',
-            background: 'rgba(42, 120, 82, 0.14)',
-            color: '#1e5c3d',
-            borderRadius: '9px',
+            border: '1px solid rgba(34, 102, 68, 0.25)',
+            background: 'rgba(34, 102, 68, 0.12)',
+            color: '#1b5336',
+            borderRadius: '8px',
             padding: '4px 8px',
             cursor: 'pointer',
             display: 'inline-flex',
@@ -537,10 +592,10 @@ const WordBackContent: React.FC<{
         <button
           onClick={() => audioEngine.speakChinese(card.hanzi, true)}
           style={{
-            border: 'none',
-            background: 'rgba(42, 120, 82, 0.1)',
-            color: '#1e5c3d',
-            borderRadius: '9px',
+            border: '1px solid rgba(34, 102, 68, 0.25)',
+            background: 'rgba(34, 102, 68, 0.08)',
+            color: '#1b5336',
+            borderRadius: '8px',
             padding: '4px 7px',
             cursor: 'pointer',
             display: 'inline-flex',
@@ -551,19 +606,11 @@ const WordBackContent: React.FC<{
         </button>
       </div>
 
-      <div
-        style={{
-          fontSize: '20px',
-          fontWeight: 800,
-          color: 'var(--ink)',
-          marginTop: '5px',
-        }}
-      >
+      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--ink)', marginTop: '5px' }}>
         {card.meaning}
       </div>
     </div>
 
-    {/* Character quick-chips */}
     {card.characters.length > 0 && (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
         {card.characters.map((ch, i) => (
@@ -575,9 +622,9 @@ const WordBackContent: React.FC<{
               alignItems: 'center',
               gap: '6px',
               padding: '5px 10px',
-              borderRadius: '11px',
-              background: 'rgba(255, 255, 255, 0.72)',
-              border: '1px solid rgba(168, 134, 72, 0.35)',
+              borderRadius: '9px',
+              background: 'rgba(255, 248, 228, 0.62)',
+              border: '1px solid rgba(130, 94, 42, 0.35)',
               cursor: 'pointer',
               fontSize: '12.5px',
               color: 'var(--ink)',
@@ -590,33 +637,31 @@ const WordBackContent: React.FC<{
       </div>
     )}
 
-    {/* Memory Story */}
     {card.story && (
       <div
         style={{
           padding: '10px 12px',
-          borderRadius: '13px',
-          background: 'rgba(217, 164, 65, 0.14)',
-          border: '1px solid rgba(217, 164, 65, 0.3)',
+          borderRadius: '10px',
+          background: 'rgba(176, 128, 48, 0.12)',
+          border: '1px solid rgba(156, 112, 42, 0.32)',
           fontSize: '13px',
           lineHeight: 1.45,
           display: 'flex',
           gap: '8px',
         }}
       >
-        <Sparkles size={15} color="#9e6d14" style={{ marginTop: '2px', flexShrink: 0 }} />
+        <Sparkles size={15} color="#8c5f12" style={{ marginTop: '2px', flexShrink: 0 }} />
         <span>{card.story}</span>
       </div>
     )}
 
-    {/* Compound & Example Sentence */}
     {card.compound && (
       <div
         style={{
           padding: '9px 12px',
-          borderRadius: '12px',
-          background: 'rgba(255, 255, 255, 0.65)',
-          border: '1px solid rgba(168, 134, 72, 0.25)',
+          borderRadius: '10px',
+          background: 'rgba(255, 249, 232, 0.52)',
+          border: '1px solid rgba(130, 94, 42, 0.28)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -638,9 +683,9 @@ const WordBackContent: React.FC<{
           onClick={() => audioEngine.speakChinese(card.compound!.hanzi)}
           style={{
             border: 'none',
-            background: 'rgba(42, 120, 82, 0.12)',
-            color: '#1e5c3d',
-            borderRadius: '9px',
+            background: 'rgba(34, 102, 68, 0.12)',
+            color: '#1b5336',
+            borderRadius: '8px',
             padding: '6px',
             cursor: 'pointer',
           }}
@@ -654,9 +699,9 @@ const WordBackContent: React.FC<{
       <div
         style={{
           padding: '10px 12px',
-          borderRadius: '12px',
-          background: 'rgba(255, 255, 255, 0.65)',
-          border: '1px solid rgba(168, 134, 72, 0.25)',
+          borderRadius: '10px',
+          background: 'rgba(255, 249, 232, 0.52)',
+          border: '1px solid rgba(130, 94, 42, 0.28)',
         }}
       >
         <div
@@ -674,9 +719,9 @@ const WordBackContent: React.FC<{
             onClick={() => audioEngine.speakChinese(card.example!.hanzi)}
             style={{
               border: 'none',
-              background: 'rgba(42, 120, 82, 0.12)',
-              color: '#1e5c3d',
-              borderRadius: '8px',
+              background: 'rgba(34, 102, 68, 0.12)',
+              color: '#1b5336',
+              borderRadius: '7px',
               padding: '3px 7px',
               cursor: 'pointer',
               display: 'inline-flex',
@@ -744,9 +789,9 @@ const PhraseBackContent: React.FC<{
         <button
           onClick={() => audioEngine.speakChinese(card.chinese, false)}
           style={{
-            border: 'none',
-            background: 'rgba(42, 120, 82, 0.14)',
-            color: '#1e5c3d',
+            border: '1px solid rgba(34, 102, 68, 0.25)',
+            background: 'rgba(34, 102, 68, 0.12)',
+            color: '#1b5336',
             borderRadius: '8px',
             padding: '4px 7px',
             cursor: 'pointer',
@@ -757,9 +802,9 @@ const PhraseBackContent: React.FC<{
         <button
           onClick={() => audioEngine.speakChinese(card.chinese, true)}
           style={{
-            border: 'none',
-            background: 'rgba(42, 120, 82, 0.1)',
-            color: '#1e5c3d',
+            border: '1px solid rgba(34, 102, 68, 0.25)',
+            background: 'rgba(34, 102, 68, 0.08)',
+            color: '#1b5336',
             borderRadius: '8px',
             padding: '4px 7px',
             cursor: 'pointer',
@@ -774,7 +819,6 @@ const PhraseBackContent: React.FC<{
       </div>
     </div>
 
-    {/* Word-by-word breakdown */}
     {card.breakdown.length > 0 && (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
         {card.breakdown.map((b, i) => (
@@ -789,9 +833,9 @@ const PhraseBackContent: React.FC<{
               flexDirection: 'column',
               alignItems: 'center',
               padding: '5px 9px',
-              borderRadius: '11px',
-              background: 'rgba(255, 255, 255, 0.72)',
-              border: '1px solid rgba(168, 134, 72, 0.3)',
+              borderRadius: '9px',
+              background: 'rgba(255, 248, 228, 0.62)',
+              border: '1px solid rgba(130, 94, 42, 0.3)',
               cursor: 'pointer',
               color: 'var(--ink)',
             }}
@@ -809,26 +853,25 @@ const PhraseBackContent: React.FC<{
       <div
         style={{
           padding: '9px 12px',
-          borderRadius: '12px',
-          background: 'rgba(217, 164, 65, 0.13)',
-          border: '1px solid rgba(217, 164, 65, 0.28)',
+          borderRadius: '10px',
+          background: 'rgba(176, 128, 48, 0.11)',
+          border: '1px solid rgba(156, 112, 42, 0.28)',
           fontSize: '12.5px',
           lineHeight: 1.45,
-          color: '#3b2f1c',
+          color: '#3b2c17',
         }}
       >
         {card.usage}
       </div>
     )}
 
-    {/* 2-Line A/B Dialogue */}
     {card.dialogue && card.dialogue.length >= 2 && (
       <div
         style={{
           padding: '10px 12px',
-          borderRadius: '13px',
-          background: 'rgba(255, 255, 255, 0.68)',
-          border: '1px solid rgba(168, 134, 72, 0.28)',
+          borderRadius: '10px',
+          background: 'rgba(255, 249, 232, 0.56)',
+          border: '1px solid rgba(130, 94, 42, 0.28)',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
@@ -857,8 +900,8 @@ const PhraseBackContent: React.FC<{
               alignItems: 'flex-start',
               cursor: 'pointer',
               padding: '5px 7px',
-              borderRadius: '9px',
-              background: i === 0 ? 'rgba(42, 120, 82, 0.07)' : 'rgba(45, 92, 143, 0.07)',
+              borderRadius: '8px',
+              background: i === 0 ? 'rgba(34, 102, 68, 0.08)' : 'rgba(36, 76, 122, 0.08)',
             }}
           >
             <span
@@ -866,7 +909,7 @@ const PhraseBackContent: React.FC<{
                 width: '20px',
                 height: '20px',
                 borderRadius: '50%',
-                background: i === 0 ? '#2a7852' : '#2d5c8f',
+                background: i === 0 ? '#226644' : '#244c7a',
                 color: '#fff',
                 fontSize: '11px',
                 fontWeight: 800,
@@ -883,9 +926,9 @@ const PhraseBackContent: React.FC<{
                 {line.hanzi}
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--ink-soft)' }}>{line.pinyin}</div>
-              <div style={{ fontSize: '12px', color: '#463e32' }}>{line.english}</div>
+              <div style={{ fontSize: '12px', color: '#463a2a' }}>{line.english}</div>
             </div>
-            <Volume2 size={13} color="#5c5344" style={{ marginTop: '4px', flexShrink: 0 }} />
+            <Volume2 size={13} color="#5f4e39" style={{ marginTop: '4px', flexShrink: 0 }} />
           </div>
         ))}
       </div>

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Search,
   Plus,
   Download,
@@ -8,24 +9,33 @@ import {
   Trash2,
   Check,
   Sliders,
+  HardDriveDownload,
+  Eye,
 } from 'lucide-react';
 import type {
   AppSettings,
   PhraseCard,
   ReviewRecord,
+  VillageStage,
   VocabCard,
   WordCard,
 } from '../types/shanghero';
 import { db, exportFullBackup, importBackupOrBatch } from '../db/database';
 import { audioEngine } from '../engine/audioEngine';
+import { prewarmOfflineVideos } from '../engine/offlineMediaCache';
 
 interface LibraryViewProps {
   mode: 'library' | 'settings';
   cards: VocabCard[];
   reviews: ReviewRecord[];
   settings: AppSettings;
+  offlineCacheStatus: { cached: number; total: number };
+  previewStage: VillageStage | null;
+  onSetPreviewStage: (stage: VillageStage | null) => void;
+  onUpdateCacheStatus: (status: { cached: number; total: number }) => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onRefresh: () => Promise<void>;
+  onBack: () => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -33,16 +43,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   cards,
   reviews,
   settings,
+  offlineCacheStatus,
+  previewStage,
+  onSetPreviewStage,
+  onUpdateCacheStatus,
   onUpdateSettings,
   onRefresh,
+  onBack,
 }) => {
   const [query, setQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'word' | 'phrase'>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [addType, setAddType] = useState<'word' | 'phrase'>('word');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [cachingNow, setCachingNow] = useState(false);
 
-  // Quick-add form fields
   const [hanzi, setHanzi] = useState('');
   const [pinyin, setPinyin] = useState('');
   const [meaning, setMeaning] = useState('');
@@ -180,16 +195,42 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
   };
 
+  const handlePrewarmVideos = async () => {
+    setCachingNow(true);
+    const result = await prewarmOfflineVideos((cached, total) => {
+      onUpdateCacheStatus({ cached, total });
+    });
+    onUpdateCacheStatus(result);
+    setCachingNow(false);
+    flashNotice(`Cached ${result.cached}/${result.total} videos for offline play!`);
+  };
+
   if (mode === 'settings') {
     return (
       <div
         className="scroll-area"
-        style={{ flex: 1, padding: '18px 16px 96px', display: 'flex', flexDirection: 'column', gap: '14px' }}
+        style={{ flex: 1, padding: '14px 16px 32px', display: 'flex', flexDirection: 'column', gap: '14px' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Sliders size={20} color="#f6ce6b" />
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '21px' }}>
-            Village Settings
+          <button
+            className="glass-pill"
+            onClick={onBack}
+            style={{
+              padding: '8px 11px',
+              borderRadius: '12px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <ArrowLeft size={16} /> Village
+          </button>
+          <Sliders size={18} color="#f6ce6b" />
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '20px' }}>
+            Settings
           </h2>
         </div>
 
@@ -282,13 +323,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         {/* Sound & Audio */}
         <section className="glass-pill" style={{ padding: '16px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', color: '#f6ce6b', textTransform: 'uppercase' }}>
-            Audio & Forest Soundscape
+            Cohesive Audio & Forest Soundscape
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: '14.5px' }}>Chimes & Quest SFX</div>
-              <div style={{ fontSize: '12px', opacity: 0.72 }}>Spell hits, flips & victory chimes</div>
+              <div style={{ fontSize: '12px', opacity: 0.72 }}>Card flips, restoration chimes & fanfare</div>
             </div>
             <button
               className="btn-subtle"
@@ -306,8 +347,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '14.5px' }}>Gentle Forest Ambience</div>
-              <div style={{ fontSize: '12px', opacity: 0.72 }}>Soft breeze & occasional forest chimes</div>
+              <div style={{ fontWeight: 700, fontSize: '14.5px' }}>Seamless Village Ambience</div>
+              <div style={{ fontSize: '12px', opacity: 0.72 }}>Adaptive breeze, birds & harp across video loops</div>
             </div>
             <button
               className="btn-subtle"
@@ -340,75 +381,74 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </label>
         </section>
 
-        {/* Village Stage Thresholds */}
-        <section className="glass-pill" style={{ padding: '16px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', color: '#f6ce6b', textTransform: 'uppercase' }}>
-            Village Atmosphere Thresholds
+        {/* Preview Village Stages */}
+        <section className="glass-pill" style={{ padding: '16px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', color: '#f6ce6b', textTransform: 'uppercase' }}>
+            <Eye size={14} /> Preview Village Videos
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <label style={{ fontSize: '12.5px' }}>
-              Twilight Mist at ≥
-              <input
-                type="number"
-                min={2}
-                value={settings.stageThresholds.twilight}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    stageThresholds: {
-                      ...settings.stageThresholds,
-                      twilight: Math.max(2, Number(e.target.value) || 16),
-                    },
-                  })
-                }
-                style={{
-                  width: '100%',
-                  marginTop: '4px',
-                  padding: '7px',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(246, 206, 107, 0.3)',
-                  background: 'rgba(12, 22, 18, 0.85)',
-                  color: '#fff',
-                  fontWeight: 700,
+          <div style={{ fontSize: '12px', opacity: 0.75 }}>
+            Temporarily preview any of your 4 village stages on the Home Screen (tap Auto to return to live due-card count).
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
+            {(
+              [
+                { label: 'Auto', val: null },
+                { label: 'Sunlit', val: 0 },
+                { label: 'Dusk', val: 1 },
+                { label: 'Mist', val: 2 },
+                { label: 'Shadow', val: 3 },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.label}
+                className="btn-subtle"
+                onClick={() => {
+                  onSetPreviewStage(opt.val);
+                  onBack();
                 }}
-              />
-            </label>
-            <label style={{ fontSize: '12.5px' }}>
-              Looming Shadow at ≥
-              <input
-                type="number"
-                min={5}
-                value={settings.stageThresholds.shadow}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    stageThresholds: {
-                      ...settings.stageThresholds,
-                      shadow: Math.max(5, Number(e.target.value) || 41),
-                    },
-                  })
-                }
                 style={{
-                  width: '100%',
-                  marginTop: '4px',
-                  padding: '7px',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(246, 206, 107, 0.3)',
-                  background: 'rgba(12, 22, 18, 0.85)',
-                  color: '#fff',
+                  padding: '8px 4px',
+                  fontSize: '11.5px',
                   fontWeight: 700,
+                  background: previewStage === opt.val ? 'rgba(229, 183, 82, 0.28)' : undefined,
+                  borderColor: previewStage === opt.val ? 'rgba(246, 206, 107, 0.7)' : undefined,
+                  color: previewStage === opt.val ? '#ffeaad' : undefined,
                 }}
-              />
-            </label>
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </section>
 
-        {/* Offline Backup & Import */}
+        {/* Offline Video Cache & Backup */}
         <section className="glass-pill" style={{ padding: '16px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', color: '#f6ce6b', textTransform: 'uppercase' }}>
-            Offline Backup & Card Import
+            Offline Videos & JSON Backup
           </div>
-          <div style={{ fontSize: '12.5px', opacity: 0.78, lineHeight: 1.45 }}>
-            All cards & FSRS progress stay 100% offline on your device. Export a backup anytime or import new JSON card packs.
+          <div style={{ fontSize: '12.5px', opacity: 0.82 }}>
+            Offline video pack: <strong>{offlineCacheStatus.cached}/{offlineCacheStatus.total}</strong> clips ready for Airplane Mode.
           </div>
+          <button
+            className="btn-subtle"
+            onClick={handlePrewarmVideos}
+            disabled={cachingNow}
+            style={{
+              padding: '10px',
+              fontSize: '13px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '7px',
+              background: 'rgba(110, 214, 184, 0.14)',
+              borderColor: 'rgba(110, 214, 184, 0.42)',
+            }}
+          >
+            <HardDriveDownload size={15} />
+            {cachingNow ? 'Caching videos offline...' : 'Ensure All Videos Cached Offline'}
+          </button>
+
           <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
             <button
               className="btn-hero"
@@ -455,29 +495,47 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   /* LIBRARY MODE */
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '16px 14px 86px', gap: '12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '21px' }}>
-            Spellbook Library
-          </h2>
-          <div style={{ fontSize: '12px', opacity: 0.72 }}>
-            {cards.length} cards ({cards.filter((c) => c.type === 'word').length} words ·{' '}
-            {cards.filter((c) => c.type === 'phrase').length} phrases)
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '14px 14px 20px', gap: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            className="glass-pill"
+            onClick={onBack}
+            style={{
+              padding: '8px 11px',
+              borderRadius: '12px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <ArrowLeft size={16} /> Village
+          </button>
+          <div>
+            <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '19px' }}>
+              Spellbook Library
+            </h2>
+            <div style={{ fontSize: '11.5px', opacity: 0.72 }}>
+              {cards.length} cards ({cards.filter((c) => c.type === 'word').length} words ·{' '}
+              {cards.filter((c) => c.type === 'phrase').length} phrases)
+            </div>
           </div>
         </div>
         <button
           className="btn-hero"
           onClick={() => setShowAddModal(true)}
           style={{
-            padding: '9px 13px',
-            fontSize: '13px',
+            padding: '8px 12px',
+            fontSize: '12.5px',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '5px',
+            gap: '4px',
           }}
         >
-          <Plus size={15} /> Add Card
+          <Plus size={15} /> Add
         </button>
       </div>
 
@@ -495,34 +553,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      {/* Search + Filter */}
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <div
-          className="glass-pill"
+      <div
+        className="glass-pill"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '8px 12px',
+          borderRadius: '13px',
+        }}
+      >
+        <Search size={15} opacity={0.7} />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search Hanzi, Pinyin, English..."
           style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 12px',
-            borderRadius: '13px',
+            background: 'transparent',
+            border: 'none',
+            outline: 'none',
+            color: '#fff',
+            width: '100%',
+            fontSize: '13.5px',
           }}
-        >
-          <Search size={15} opacity={0.7} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Hanzi, Pinyin, English..."
-            style={{
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              color: '#fff',
-              width: '100%',
-              fontSize: '13.5px',
-            }}
-          />
-        </div>
+        />
       </div>
 
       <div style={{ display: 'flex', gap: '7px' }}>
@@ -545,7 +599,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ))}
       </div>
 
-      {/* Card List */}
       <div className="scroll-area" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {filteredCards.map((c) => {
           const rec = reviewMap.get(c.id);
