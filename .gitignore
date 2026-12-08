@@ -4,4 +4,5 @@ dist
 *.local
 # Raw unoptimized source media folders at repo root only
 /Village/
+/Quest 1 - The Blamble Golem/
 /Quest 2 — Hedgehog-Nibbled Hamlet/
