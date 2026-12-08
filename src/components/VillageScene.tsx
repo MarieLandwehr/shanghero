@@ -19,25 +19,25 @@ const STAGE_META: Record<
 > = {
   0: {
     label: 'Sunlit Sanctuary',
-    moodLine: 'The forest village sings in golden sunlight.',
+    moodLine: 'Peace and golden sunlight reign across the kingdom.',
     video: 'media/village/stage-0.mp4',
     poster: 'media/village/stage-0-poster.webp',
   },
   1: {
     label: 'Whispering Dusk',
-    moodLine: 'Villagers glance uneasily toward a shimmer on the ridge.',
+    moodLine: 'Something seems to be threatening the kingdom—can you help them?',
     video: 'media/village/stage-1.mp4',
     poster: 'media/village/stage-1-poster.webp',
   },
   2: {
     label: 'Twilight Mist',
-    moodLine: 'Enchanted mist curls through the valley as villagers duck indoors.',
+    moodLine: 'Something seems to be threatening the kingdom—can you help them?',
     video: 'media/village/stage-2.mp4',
     poster: 'media/village/stage-2-poster.webp',
   },
   3: {
     label: 'Looming Shadow',
-    moodLine: 'A mystical storm looms on the horizon—villagers wait safely inside.',
+    moodLine: 'A dark threat looms over the kingdom—can you help save them?',
     video: 'media/village/stage-3.mp4',
     poster: 'media/village/stage-3-poster.webp',
   },
