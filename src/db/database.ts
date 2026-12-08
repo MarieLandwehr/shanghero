@@ -5,6 +5,7 @@ import type {
   ReviewRecord,
   ShangHeroBackup,
   VocabCard,
+  WordCard,
 } from '../types/shanghero';
 import { STARTER_CARDS } from '../data/starterCards';
 
@@ -81,18 +82,31 @@ export async function exportFullBackup(): Promise<ShangHeroBackup> {
   };
 }
 
+function normalizeLookupKey(text: string): string {
+  return text.replace(/[\s，。！？、,.!?;:：；"'“”‘’()（）…\-]/g, '').trim();
+}
+
+function stripMarkdownFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced) return fenced[1].trim();
+  return trimmed;
+}
+
 export async function importBackupOrBatch(rawText: string): Promise<{
   mode: 'backup' | 'batch';
   importedCards: number;
+  addedCount: number;
+  updatedCount: number;
 }> {
-  const parsed = JSON.parse(rawText);
+  const cleaned = stripMarkdownFences(rawText);
+  const parsed = JSON.parse(cleaned);
 
   // Full ShangHero backup restore
   if (parsed && parsed.app === 'shanghero' && Array.isArray(parsed.cards)) {
     await db.transaction('rw', db.cards, db.reviews, db.settings, async () => {
       await db.cards.bulkPut(parsed.cards);
       if (Array.isArray(parsed.reviews)) {
-        // Hydrate Date objects inside fsrs
         const hydrated: ReviewRecord[] = parsed.reviews.map((r: ReviewRecord) => ({
           ...r,
           fsrs: {
@@ -107,53 +121,134 @@ export async function importBackupOrBatch(rawText: string): Promise<{
         await db.settings.put({ ...DEFAULT_SETTINGS, ...parsed.settings, id: 'main' });
       }
     });
-    return { mode: 'backup', importedCards: parsed.cards.length };
+    return {
+      mode: 'backup',
+      importedCards: parsed.cards.length,
+      addedCount: parsed.cards.length,
+      updatedCount: 0,
+    };
   }
 
-  // Batch array of ShangHero VocabCards
-  const list: VocabCard[] = Array.isArray(parsed)
+  // Batch array (or single object) of mixed Words & Phrases
+  const rawList: Record<string, unknown>[] = Array.isArray(parsed)
     ? parsed
     : Array.isArray(parsed?.cards)
       ? parsed.cards
-      : [];
+      : parsed && typeof parsed === 'object'
+        ? [parsed]
+        : [];
 
-  if (list.length === 0) {
-    throw new Error('No valid ShangHero cards found in JSON.');
+  if (rawList.length === 0) {
+    throw new Error('No valid flashcards found. Paste a JSON array of cards.');
   }
 
-  const normalized: VocabCard[] = list.map((item, i) => {
-    const baseId =
-      item.id ||
-      `${item.type === 'phrase' ? 'phrase' : 'word'}-import-${Date.now()}-${i}`;
-    if (item.type === 'phrase') {
+  // Build lookup of existing cards so re-adding a card updates it & keeps its FSRS progress!
+  const existingCards = await db.cards.toArray();
+  const existingWords = new Map<string, string>();
+  const existingPhrases = new Map<string, string>();
+  for (const c of existingCards) {
+    if (c.type === 'word') existingWords.set(normalizeLookupKey(c.hanzi), c.id);
+    else existingPhrases.set(normalizeLookupKey(c.chinese), c.id);
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  const normalized: VocabCard[] = rawList.map((item, i) => {
+    const isPhrase =
+      item.type === 'phrase' ||
+      (typeof item.chinese === 'string' && typeof item.english === 'string' && !item.hanzi && !item.char);
+
+    if (isPhrase) {
+      const chinese = String(item.chinese ?? '').trim();
+      const pinyin = String(item.pinyin ?? '').trim();
+      const english = String(item.english ?? '').trim();
+      if (!chinese || !english) {
+        throw new Error(`Phrase #${i + 1} is missing "chinese" or "english".`);
+      }
+
+      const key = normalizeLookupKey(chinese);
+      const matchedId = existingPhrases.get(key);
+      if (matchedId) updatedCount++;
+      else addedCount++;
+
+      const id = matchedId || (typeof item.id === 'string' && item.id) || `phrase-import-${Date.now()}-${i}`;
+      const rawDialogue = Array.isArray(item.dialogue) ? item.dialogue : [];
+      const dialogue: [
+        { speaker: string; hanzi: string; pinyin: string; english: string },
+        { speaker: string; hanzi: string; pinyin: string; english: string },
+      ] =
+        rawDialogue.length >= 2
+          ? [rawDialogue[0], rawDialogue[1]]
+          : [
+              { speaker: 'A', hanzi: chinese, pinyin, english },
+              { speaker: 'B', hanzi: '好的！', pinyin: 'Hǎo de!', english: 'Got it!' },
+            ];
+
       return {
-        ...item,
-        id: baseId,
+        id,
         type: 'phrase',
-        tags: Array.isArray(item.tags) ? item.tags : ['imported'],
-        breakdown: Array.isArray(item.breakdown) ? item.breakdown : [],
-        usage: item.usage || '',
-        dialogue:
-          Array.isArray(item.dialogue) && item.dialogue.length >= 2
-            ? [item.dialogue[0], item.dialogue[1]]
-            : [
-                { speaker: 'A', hanzi: item.chinese, pinyin: item.pinyin, english: item.english },
-                { speaker: 'B', hanzi: '好的！', pinyin: 'Hǎo de!', english: 'Got it!' },
-              ],
-        createdAt: item.createdAt || new Date().toISOString().slice(0, 10),
+        chinese,
+        pinyin,
+        english,
+        tags: Array.isArray(item.tags) ? (item.tags as string[]) : ['imported'],
+        breakdown: Array.isArray(item.breakdown)
+          ? (item.breakdown as { hanzi: string; pinyin: string; meaning: string }[])
+          : [],
+        usage: String(item.usage ?? '').trim(),
+        dialogue,
+        createdAt: typeof item.createdAt === 'string' ? item.createdAt : today,
       };
     }
+
+    // Word / Character card (also gracefully accepts char/components/word/sentence aliases!)
+    const hanzi = String(item.hanzi ?? item.char ?? '').trim();
+    const pinyin = String(item.pinyin ?? '').trim();
+    const meaning = String(item.meaning ?? item.english ?? '').trim();
+    if (!hanzi || !meaning) {
+      throw new Error(`Word #${i + 1} is missing "hanzi" or "meaning".`);
+    }
+
+    const key = normalizeLookupKey(hanzi);
+    const matchedId = existingWords.get(key);
+    if (matchedId) updatedCount++;
+    else addedCount++;
+
+    const id = matchedId || (typeof item.id === 'string' && item.id) || `word-import-${Date.now()}-${i}`;
+    const rawChars = Array.isArray(item.characters)
+      ? item.characters
+      : Array.isArray(item.components)
+        ? item.components
+        : [];
+    const compound = (item.compound ?? item.word) as
+      | { hanzi: string; pinyin: string; meaning: string }
+      | undefined;
+    const example = (item.example ?? item.sentence) as
+      | { hanzi: string; pinyin: string; english: string }
+      | undefined;
+
     return {
-      ...item,
-      id: baseId,
+      id,
       type: 'word',
-      tags: Array.isArray(item.tags) ? item.tags : ['imported'],
-      characters: Array.isArray(item.characters) ? item.characters : [],
-      story: item.story || '',
-      createdAt: item.createdAt || new Date().toISOString().slice(0, 10),
+      hanzi,
+      pinyin,
+      meaning,
+      tags: Array.isArray(item.tags) ? (item.tags as string[]) : ['imported'],
+      characters: rawChars as WordCard['characters'],
+      story: String(item.story ?? '').trim(),
+      compound,
+      example,
+      note: item.note ? String(item.note).trim() : undefined,
+      createdAt: typeof item.createdAt === 'string' ? item.createdAt : today,
     };
   });
 
   await db.cards.bulkPut(normalized);
-  return { mode: 'batch', importedCards: normalized.length };
+  return {
+    mode: 'batch',
+    importedCards: normalized.length,
+    addedCount,
+    updatedCount,
+  };
 }

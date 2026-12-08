@@ -8,9 +8,13 @@ import {
   Volume2,
   Trash2,
   Check,
+  Copy,
   Sliders,
   HardDriveDownload,
   Eye,
+  FileJson,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -23,6 +27,14 @@ import type {
 import { db, exportFullBackup, importBackupOrBatch } from '../db/database';
 import { audioEngine } from '../engine/audioEngine';
 import { prewarmOfflineVideos } from '../engine/offlineMediaCache';
+
+const WORD_PROMPT = `Make Chinese flashcards for these characters or words: [list them here].
+Reply with ONLY a valid JSON array and nothing else. One object per character or word, in this exact shape:
+{"type":"word","hanzi":"神话","pinyin":"shénhuà","meaning":"mythology; myth","characters":[{"char":"神","pinyin":"shén","meaning":"god; spirit","radicals":[{"part":"礻","meaning":"altar; spirit"},{"part":"申","meaning":"lightning; extend"}],"story":"Spirit altar + lightning: divine spirit."},{"char":"话","pinyin":"huà","meaning":"speech; tale","radicals":[{"part":"讠","meaning":"speech"},{"part":"舌","meaning":"tongue"}],"story":"Words spoken from the tongue."}],"story":"神 (gods/spirits) + 话 (tales) — literally stories told about gods.","compound":{"hanzi":"中国神话","pinyin":"Zhōngguó shénhuà","meaning":"Chinese mythology"},"example":{"hanzi":"我很喜欢看中国神话。","pinyin":"Wǒ hěn xǐhuan kàn Zhōngguó shénhuà.","english":"I really like reading Chinese mythology."},"note":"Often paired with a culture name."}`;
+
+const PHRASE_PROMPT = `Make Chinese flashcards for these English phrases: [list them here].
+Reply with ONLY a valid JSON array and nothing else. One object per phrase, in this exact shape:
+{"type":"phrase","english":"How much is this?","chinese":"这个多少钱？","pinyin":"Zhège duōshao qián?","breakdown":[{"hanzi":"这个","pinyin":"zhège","meaning":"this one"},{"hanzi":"多少","pinyin":"duōshao","meaning":"how much"},{"hanzi":"钱","pinyin":"qián","meaning":"money"}],"usage":"Point at any item in a shop or market to ask its price.","dialogue":[{"speaker":"A","hanzi":"请问，这个多少钱？","pinyin":"Qǐngwèn, zhège duōshao qián?","english":"Excuse me, how much is this?"},{"speaker":"B","hanzi":"这个二十五块。","pinyin":"Zhège èrshíwǔ kuài.","english":"This one is 25 yuan."}]}`;
 
 interface LibraryViewProps {
   mode: 'library' | 'settings';
@@ -53,11 +65,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'word' | 'phrase'>('all');
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddScreen, setShowAddScreen] = useState(false);
+  const [showManualForm, setShowManualForm] = useState(false);
   const [addType, setAddType] = useState<'word' | 'phrase'>('word');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [pasteInput, setPasteInput] = useState('');
+  const [copiedWhich, setCopiedWhich] = useState<'word' | 'phrase' | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ text: string; isError?: boolean } | null>(null);
   const [cachingNow, setCachingNow] = useState(false);
 
+  // Optional single-card manual fallback fields
   const [hanzi, setHanzi] = useState('');
   const [pinyin, setPinyin] = useState('');
   const [meaning, setMeaning] = useState('');
@@ -87,12 +103,47 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     });
   }, [cards, query, filterType]);
 
-  const flashNotice = (msg: string) => {
-    setStatusMsg(msg);
-    window.setTimeout(() => setStatusMsg(null), 3200);
+  const flashNotice = (text: string, isError = false) => {
+    setStatusMsg({ text, isError });
+    window.setTimeout(() => setStatusMsg(null), 4200);
   };
 
-  const handleAddCard = async (e: React.FormEvent) => {
+  const handleCopyPrompt = async (which: 'word' | 'phrase') => {
+    const text = which === 'word' ? WORD_PROMPT : PHRASE_PROMPT;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedWhich(which);
+    window.setTimeout(() => setCopiedWhich(null), 2000);
+  };
+
+  const handlePasteImport = async () => {
+    if (!pasteInput.trim()) return;
+    try {
+      const res = await importBackupOrBatch(pasteInput);
+      await onRefresh();
+      setPasteInput('');
+      if (res.mode === 'backup') {
+        flashNotice(`Restored backup (${res.importedCards} cards)!`);
+      } else {
+        const parts: string[] = [];
+        if (res.addedCount > 0) parts.push(`added ${res.addedCount} new`);
+        if (res.updatedCount > 0) parts.push(`updated ${res.updatedCount} (progress kept)`);
+        flashNotice(`Success — ${parts.join(', ')}!`);
+      }
+    } catch (err) {
+      flashNotice(`Could not read JSON: ${(err as Error).message}`, true);
+    }
+  };
+
+  const handleAddManualCard = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hanzi.trim() || !meaning.trim()) return;
     const today = new Date().toISOString().slice(0, 10);
@@ -128,18 +179,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         breakdown: [],
         usage: storyOrUsage.trim(),
         dialogue: [
-          {
-            speaker: 'A',
-            hanzi: hanzi.trim(),
-            pinyin: pinyin.trim(),
-            english: meaning.trim(),
-          },
-          {
-            speaker: 'B',
-            hanzi: exampleZh.trim() || '好的！',
-            pinyin: '',
-            english: exampleEn.trim() || 'Okay!',
-          },
+          { speaker: 'A', hanzi: hanzi.trim(), pinyin: pinyin.trim(), english: meaning.trim() },
+          { speaker: 'B', hanzi: exampleZh.trim() || '好的！', pinyin: '', english: exampleEn.trim() || 'Okay!' },
         ],
         createdAt: today,
       };
@@ -152,9 +193,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setStoryOrUsage('');
     setExampleZh('');
     setExampleEn('');
-    setShowAddModal(false);
+    setShowManualForm(false);
     await onRefresh();
-    flashNotice('Card added to your library!');
+    flashNotice('Card saved to your library!');
   };
 
   const handleDeleteCard = async (id: string) => {
@@ -173,7 +214,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     a.download = `shanghero-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    flashNotice('Full backup downloaded!');
+    flashNotice('Backup file downloaded!');
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -183,13 +224,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       const text = await file.text();
       const res = await importBackupOrBatch(text);
       await onRefresh();
-      flashNotice(
-        res.mode === 'backup'
-          ? `Restored backup (${res.importedCards} cards)!`
-          : `Imported ${res.importedCards} new cards!`
-      );
+      if (res.mode === 'backup') {
+        flashNotice(`Restored backup (${res.importedCards} cards)!`);
+      } else {
+        const parts: string[] = [];
+        if (res.addedCount > 0) parts.push(`added ${res.addedCount} new`);
+        if (res.updatedCount > 0) parts.push(`updated ${res.updatedCount} (progress kept)`);
+        flashNotice(`Imported from file — ${parts.join(', ')}!`);
+      }
     } catch (err) {
-      flashNotice(`Import failed: ${(err as Error).message}`);
+      flashNotice(`Import failed: ${(err as Error).message}`, true);
     } finally {
       e.target.value = '';
     }
@@ -205,6 +249,281 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     flashNotice(`Cached ${result.cached}/${result.total} videos for offline play!`);
   };
 
+  const noticeBanner = statusMsg && (
+    <div
+      style={{
+        padding: '10px 14px',
+        borderRadius: '12px',
+        background: statusMsg.isError ? 'rgba(184, 68, 55, 0.22)' : 'rgba(110, 214, 184, 0.18)',
+        border: `1px solid ${statusMsg.isError ? 'rgba(232, 110, 96, 0.5)' : 'rgba(110, 214, 184, 0.45)'}`,
+        fontSize: '13px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '7px',
+      }}
+    >
+      <Check size={15} /> {statusMsg.text}
+    </div>
+  );
+
+  /* =====================================================================
+     ADD NEW CARDS SCREEN (AI Prompts + Paste Batch + Upload .json File)
+     ===================================================================== */
+  if (mode === 'library' && showAddScreen) {
+    return (
+      <div
+        className="scroll-area"
+        style={{
+          flex: 1,
+          padding: '16px 16px 36px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            className="glass-pill"
+            onClick={() => setShowAddScreen(false)}
+            style={{
+              padding: '8px 11px',
+              borderRadius: '12px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <ArrowLeft size={16} /> Library
+          </button>
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '21px' }}>
+            Add new cards
+          </h2>
+        </div>
+
+        <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.55, opacity: 0.84 }}>
+          Ask any AI in chat for new cards, copy the JSON it gives you, and paste it below—or choose a{' '}
+          <code>.json</code> file. Characters, words, and phrases can be mixed together. A card you
+          add again updates its details and keeps your review progress.
+        </p>
+
+        {noticeBanner}
+
+        {/* Prompt 1: Characters & Words */}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={promptLabelStyle}>Prompt for Characters & Words</div>
+          <textarea readOnly rows={5} value={WORD_PROMPT} style={promptBoxStyle} />
+          <div>
+            <button
+              className="btn-subtle"
+              onClick={() => handleCopyPrompt('word')}
+              style={{
+                padding: '9px 15px',
+                fontSize: '13px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              {copiedWhich === 'word' ? <Check size={14} color="#7be0c3" /> : <Copy size={14} />}
+              {copiedWhich === 'word' ? 'Copied prompt!' : 'Copy prompt'}
+            </button>
+          </div>
+        </section>
+
+        {/* Prompt 2: Phrases */}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={promptLabelStyle}>Prompt for Phrases</div>
+          <textarea readOnly rows={5} value={PHRASE_PROMPT} style={promptBoxStyle} />
+          <div>
+            <button
+              className="btn-subtle"
+              onClick={() => handleCopyPrompt('phrase')}
+              style={{
+                padding: '9px 15px',
+                fontSize: '13px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              {copiedWhich === 'phrase' ? <Check size={14} color="#7be0c3" /> : <Copy size={14} />}
+              {copiedWhich === 'phrase' ? 'Copied prompt!' : 'Copy prompt'}
+            </button>
+          </div>
+        </section>
+
+        {/* Paste Cards Here + Upload File */}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+          <div style={promptLabelStyle}>Paste cards here</div>
+          <textarea
+            rows={5}
+            value={pasteInput}
+            onChange={(e) => setPasteInput(e.target.value)}
+            placeholder="Paste the JSON array here. Characters, words and phrases can be mixed."
+            style={{
+              ...promptBoxStyle,
+              color: '#fff8e7',
+              background: 'rgba(12, 22, 18, 0.85)',
+              borderColor: 'rgba(235, 212, 152, 0.36)',
+            }}
+          />
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
+              className="btn-hero"
+              onClick={handlePasteImport}
+              disabled={!pasteInput.trim()}
+              style={{
+                flex: 1,
+                padding: '13px',
+                fontSize: '14.5px',
+                opacity: pasteInput.trim() ? 1 : 0.5,
+              }}
+            >
+              Add cards
+            </button>
+
+            <label
+              className="btn-subtle"
+              style={{
+                flex: 1,
+                padding: '13px',
+                fontSize: '14px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '7px',
+                cursor: 'pointer',
+              }}
+            >
+              <FileJson size={15} /> Choose a .json file
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFile}
+                style={{ display: 'none' }}
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* Subtle Optional Manual Entry Fallback */}
+        <section
+          style={{
+            marginTop: '6px',
+            borderTop: '1px solid rgba(235, 212, 152, 0.16)',
+            paddingTop: '14px',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowManualForm((v) => !v)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'rgba(246, 232, 198, 0.78)',
+              fontSize: '13px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            {showManualForm ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            Or type a single card manually
+          </button>
+
+          {showManualForm && (
+            <form
+              onSubmit={handleAddManualCard}
+              style={{
+                marginTop: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '9px',
+              }}
+            >
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {(['word', 'phrase'] as const).map((t) => (
+                  <button
+                    type="button"
+                    key={t}
+                    onClick={() => setAddType(t)}
+                    className="btn-subtle"
+                    style={{
+                      flex: 1,
+                      padding: '8px',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      background: addType === t ? 'rgba(229, 183, 82, 0.25)' : undefined,
+                      borderColor: addType === t ? 'rgba(246, 206, 107, 0.65)' : undefined,
+                      color: addType === t ? '#ffeaad' : undefined,
+                    }}
+                  >
+                    {t === 'word' ? 'Character / Word' : 'Phrase'}
+                  </button>
+                ))}
+              </div>
+              <input
+                required
+                value={hanzi}
+                onChange={(e) => setHanzi(e.target.value)}
+                placeholder={addType === 'word' ? 'Chinese word (e.g. 森林)' : 'Chinese phrase (e.g. 慢慢来。)'}
+                style={darkInputStyle}
+              />
+              <input
+                value={pinyin}
+                onChange={(e) => setPinyin(e.target.value)}
+                placeholder="Pinyin with tones (e.g. sēnlín)"
+                style={darkInputStyle}
+              />
+              <input
+                required
+                value={meaning}
+                onChange={(e) => setMeaning(e.target.value)}
+                placeholder="English meaning"
+                style={darkInputStyle}
+              />
+              <textarea
+                rows={2}
+                value={storyOrUsage}
+                onChange={(e) => setStoryOrUsage(e.target.value)}
+                placeholder={addType === 'word' ? 'Story / component hint (optional)' : 'Usage note (optional)'}
+                style={{ ...darkInputStyle, resize: 'none' }}
+              />
+              <input
+                value={exampleZh}
+                onChange={(e) => setExampleZh(e.target.value)}
+                placeholder={addType === 'word' ? 'Example sentence Chinese (optional)' : 'Dialogue reply Chinese (optional)'}
+                style={darkInputStyle}
+              />
+              <input
+                value={exampleEn}
+                onChange={(e) => setExampleEn(e.target.value)}
+                placeholder={addType === 'word' ? 'Example sentence English (optional)' : 'Dialogue reply English (optional)'}
+                style={darkInputStyle}
+              />
+              <button type="submit" className="btn-hero" style={{ padding: '12px', fontSize: '14px' }}>
+                Save single card
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  /* =====================================================================
+     SETTINGS SCREEN
+     ===================================================================== */
   if (mode === 'settings') {
     return (
       <div
@@ -234,22 +553,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </h2>
         </div>
 
-        {statusMsg && (
-          <div
-            style={{
-              padding: '10px 14px',
-              borderRadius: '12px',
-              background: 'rgba(110, 214, 184, 0.18)',
-              border: '1px solid rgba(110, 214, 184, 0.45)',
-              fontSize: '13px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '7px',
-            }}
-          >
-            <Check size={15} /> {statusMsg}
-          </div>
-        )}
+        {noticeBanner}
 
         {/* Study Pacing */}
         <section className="glass-pill" style={{ padding: '16px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -302,7 +606,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '14.5px' }}>4-Tone Storybook Colors</div>
+              <div style={{ fontWeight: 700, fontSize: '14.5px' }}>4-Tone Colors</div>
               <div style={{ fontSize: '12px', opacity: 0.72 }}>Color-code Pinyin & Hanzi on card backs</div>
             </div>
             <button
@@ -348,7 +652,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: '14.5px' }}>Seamless Village Ambience</div>
-              <div style={{ fontSize: '12px', opacity: 0.72 }}>Adaptive breeze, birds & harp across video loops</div>
+              <div style={{ fontSize: '12px', opacity: 0.72 }}>Adaptive breeze, birds & harp across loops</div>
             </div>
             <button
               className="btn-subtle"
@@ -387,7 +691,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <Eye size={14} /> Preview Village Videos
           </div>
           <div style={{ fontSize: '12px', opacity: 0.75 }}>
-            Temporarily preview any of your 4 village stages on the Home Screen (tap Auto to return to live due-card count).
+            Temporarily preview any of your 4 village stages on the Home Screen (tap Auto for live due-card count).
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
             {(
@@ -421,13 +725,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         </section>
 
-        {/* Offline Video Cache & Backup */}
+        {/* Backup & Offline Videos */}
         <section className="glass-pill" style={{ padding: '16px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', color: '#f6ce6b', textTransform: 'uppercase' }}>
-            Offline Videos & JSON Backup
+            Backup & Offline Videos
           </div>
-          <div style={{ fontSize: '12.5px', opacity: 0.82 }}>
-            Offline video pack: <strong>{offlineCacheStatus.cached}/{offlineCacheStatus.total}</strong> clips ready for Airplane Mode.
+          <div style={{ fontSize: '12.5px', opacity: 0.82, lineHeight: 1.5 }}>
+            Your cards and progress live only on this phone. Save a backup file now and then, and restore it if you move to a new phone.
+          </div>
+          <div style={{ fontSize: '12px', opacity: 0.75 }}>
+            Offline videos: <strong>{offlineCacheStatus.cached}/{offlineCacheStatus.total}</strong> clips ready for Airplane Mode.
           </div>
           <button
             className="btn-subtle"
@@ -463,7 +770,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 gap: '6px',
               }}
             >
-              <Download size={15} /> Export JSON
+              <Download size={15} /> Save backup file
             </button>
             <label
               className="btn-subtle"
@@ -479,7 +786,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 cursor: 'pointer',
               }}
             >
-              <Upload size={15} /> Import JSON
+              <Upload size={15} /> Restore backup
               <input
                 type="file"
                 accept=".json,application/json"
@@ -493,7 +800,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   }
 
-  /* LIBRARY MODE */
+  /* =====================================================================
+     LIBRARY BROWSE SCREEN
+     ===================================================================== */
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '14px 14px 20px', gap: '12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
@@ -516,7 +825,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </button>
           <div>
             <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '19px' }}>
-              Spellbook Library
+              Library
             </h2>
             <div style={{ fontSize: '11.5px', opacity: 0.72 }}>
               {cards.length} cards ({cards.filter((c) => c.type === 'word').length} words ·{' '}
@@ -526,32 +835,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
         <button
           className="btn-hero"
-          onClick={() => setShowAddModal(true)}
+          onClick={() => setShowAddScreen(true)}
           style={{
-            padding: '8px 12px',
+            padding: '9px 13px',
             fontSize: '12.5px',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '4px',
+            gap: '5px',
           }}
         >
-          <Plus size={15} /> Add
+          <Plus size={15} /> Add cards
         </button>
       </div>
 
-      {statusMsg && (
-        <div
-          style={{
-            padding: '9px 12px',
-            borderRadius: '11px',
-            background: 'rgba(110, 214, 184, 0.18)',
-            border: '1px solid rgba(110, 214, 184, 0.45)',
-            fontSize: '12.5px',
-          }}
-        >
-          {statusMsg}
-        </div>
-      )}
+      {noticeBanner}
 
       <div
         className="glass-pill"
@@ -649,136 +946,40 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           );
         })}
       </div>
-
-      {/* Quick-Add Modal */}
-      {showAddModal && (
-        <div
-          onClick={() => setShowAddModal(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 90,
-            background: 'rgba(10, 18, 15, 0.78)',
-            backdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-          }}
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleAddCard}
-            className="parchment-card"
-            style={{
-              width: '100%',
-              maxWidth: '420px',
-              padding: '20px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-            }}
-          >
-            <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '19px' }}>
-              Add New Flashcard
-            </h3>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {(['word', 'phrase'] as const).map((t) => (
-                <button
-                  type="button"
-                  key={t}
-                  onClick={() => setAddType(t)}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    borderRadius: '10px',
-                    border: '1.5px solid rgba(168, 134, 72, 0.45)',
-                    background: addType === t ? '#2b4a3e' : 'rgba(255,255,255,0.65)',
-                    color: addType === t ? '#fff' : 'var(--ink)',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {t === 'word' ? 'Character / Word' : 'Phrase'}
-                </button>
-              ))}
-            </div>
-
-            <input
-              required
-              value={hanzi}
-              onChange={(e) => setHanzi(e.target.value)}
-              placeholder={addType === 'word' ? 'Chinese character / word (e.g. 森林)' : 'Chinese phrase (e.g. 慢慢来。)'}
-              style={inputStyle}
-            />
-            <input
-              value={pinyin}
-              onChange={(e) => setPinyin(e.target.value)}
-              placeholder="Pinyin with tone marks (e.g. sēnlín)"
-              style={inputStyle}
-            />
-            <input
-              required
-              value={meaning}
-              onChange={(e) => setMeaning(e.target.value)}
-              placeholder="English meaning"
-              style={inputStyle}
-            />
-            <textarea
-              rows={2}
-              value={storyOrUsage}
-              onChange={(e) => setStoryOrUsage(e.target.value)}
-              placeholder={addType === 'word' ? 'Memory story / component hint (optional)' : 'Usage note (optional)'}
-              style={{ ...inputStyle, resize: 'none' }}
-            />
-            <input
-              value={exampleZh}
-              onChange={(e) => setExampleZh(e.target.value)}
-              placeholder={addType === 'word' ? 'Example sentence Chinese (optional)' : 'Dialogue reply Chinese (optional)'}
-              style={inputStyle}
-            />
-            <input
-              value={exampleEn}
-              onChange={(e) => setExampleEn(e.target.value)}
-              placeholder={addType === 'word' ? 'Example sentence English (optional)' : 'Dialogue reply English (optional)'}
-              style={inputStyle}
-            />
-
-            <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                style={{
-                  flex: 1,
-                  padding: '11px',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(92, 83, 68, 0.3)',
-                  background: 'transparent',
-                  color: 'var(--ink-soft)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="btn-hero" style={{ flex: 1, padding: '11px' }}>
-                Save Card
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 };
 
-const inputStyle: React.CSSProperties = {
+const promptLabelStyle: React.CSSProperties = {
+  fontSize: '11px',
+  fontWeight: 800,
+  letterSpacing: '0.11em',
+  textTransform: 'uppercase',
+  color: 'rgba(246, 224, 174, 0.78)',
+};
+
+const promptBoxStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '12px 14px',
+  borderRadius: '14px',
+  border: '1px solid rgba(235, 212, 152, 0.24)',
+  background: 'rgba(13, 23, 19, 0.72)',
+  color: 'rgba(244, 238, 223, 0.86)',
+  fontSize: '12.5px',
+  lineHeight: 1.5,
+  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  outline: 'none',
+  resize: 'vertical',
+};
+
+const darkInputStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px 12px',
   borderRadius: '11px',
-  border: '1px solid rgba(138, 108, 56, 0.38)',
-  background: 'rgba(255, 255, 255, 0.84)',
-  color: '#24211b',
+  border: '1px solid rgba(235, 212, 152, 0.25)',
+  background: 'rgba(12, 22, 18, 0.82)',
+  color: '#fff8e7',
   fontSize: '14px',
   fontFamily: 'inherit',
+  outline: 'none',
 };
